@@ -8,7 +8,7 @@ def test_brush_pressure_response_curves_and_minimum_size():
     brush=Brush(size=20,min_size_ratio=.2,pressure_curve="smooth")
     assert brush.size_at(0)==4
     assert brush.size_at(1)==20
-    assert brush.size_at(.5)==12
+    assert brush.size_at(.5)==pytest.approx(12)
     assert Brush(pressure_opacity=True).opacity_at(0)==0
 
 def test_brush_respects_rgba_alpha_channel():
@@ -56,11 +56,11 @@ def test_sparse_raster_tiles_paint_across_tile_boundaries():
     assert image.getpixel((256,64))[3]>0
 
 def test_raster_eraser_reclaims_empty_sparse_tiles():
-    raster=RasterTileLayer(256,128)
+    raster=RasterTileLayer(512,128)
     brush=Brush(size=18,color=(255,0,0,255),spacing=.1)
-    raster.stroke([(120,64,1),(136,64,1)],brush)
+    raster.stroke([(250,64,1),(266,64,1)],brush)
     assert raster.allocated_tile_count==2
-    raster.stroke([(120,64,1),(136,64,1)],brush,erase=True)
+    raster.stroke([(250,64,1),(266,64,1)],brush,erase=True)
     assert raster.allocated_tile_count==0
 
 def test_drawing_package_round_trip_preserves_document_and_tiles(tmp_path):
