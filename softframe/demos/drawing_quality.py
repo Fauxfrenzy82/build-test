@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse, json, math, shutil, subprocess
 from pathlib import Path as FilePath
 from ..drawing import DrawingDocument, DrawingCanvas, Path, Brush, StrokeBuilder
+from ..geometry import Vec2
 
 W,H=640,360
 
@@ -26,15 +27,15 @@ def build_demo_document(frame:int,fps:int=24)->DrawingDocument:
     art=doc.add_layer("Character base")
     # Neck and clothing.
     _path(art,Path(fill=(43,52,82,255),stroke=(22,27,48,255),stroke_width=3)
-        .move_to(250,286).cubic_to(__import__("softframe").geometry.Vec2(262,322),__import__("softframe").geometry.Vec2(378,322),__import__("softframe").geometry.Vec2(390,286))
+        .move_to(250,286).cubic_to(Vec2(262,322),Vec2(378,322),Vec2(390,286))
         .line_to(440,360).line_to(200,360).close())
     _path(art,Path(fill=(217,151,120,255),stroke=(83,51,58,255),stroke_width=2)
-        .move_to(270,240).line_to(370,240).line_to(365,310).cubic_to(__import__("softframe").geometry.Vec2(330,332),__import__("softframe").geometry.Vec2(290,320),__import__("softframe").geometry.Vec2(275,305)).close())
+        .move_to(270,240).line_to(370,240).line_to(365,310).cubic_to(Vec2(330,332),Vec2(290,320),Vec2(275,305)).close())
     # Face silhouette.
     _path(art,Path(fill=(244,190,157,255),stroke=(74,47,58,255),stroke_width=3)
-        .move_to(230,112).cubic_to(__import__("softframe").geometry.Vec2(225,50),__import__("softframe").geometry.Vec2(410,50),__import__("softframe").geometry.Vec2(410,120))
-        .cubic_to(__import__("softframe").geometry.Vec2(410,218),__import__("softframe").geometry.Vec2(370,275),__import__("softframe").geometry.Vec2(320,280))
-        .cubic_to(__import__("softframe").geometry.Vec2(267,276),__import__("softframe").geometry.Vec2(230,218),__import__("softframe").geometry.Vec2(230,112)).close())
+        .move_to(230,112).cubic_to(Vec2(225,50),Vec2(410,50),Vec2(410,120))
+        .cubic_to(Vec2(410,218),Vec2(370,275),Vec2(320,280))
+        .cubic_to(Vec2(267,276),Vec2(230,218),Vec2(230,112)).close())
     # Ears and warm facial shading.
     _shape(art,"ellipse",(210,155,34,58),(225,155,135,255),(91,56,61,255),2)
     _shape(art,"ellipse",(396,155,34,58),(225,155,135,255),(91,56,61,255),2)
@@ -43,32 +44,32 @@ def build_demo_document(frame:int,fps:int=24)->DrawingDocument:
     # Hair mass, crown and fringe.
     hair=doc.add_layer("Hair silhouette")
     _path(hair,Path(fill=(31,35,62,255),stroke=(13,17,36,255),stroke_width=4)
-      .move_to(220,150).cubic_to(__import__("softframe").geometry.Vec2(195,65),__import__("softframe").geometry.Vec2(248,28),__import__("softframe").geometry.Vec2(315,38))
-      .cubic_to(__import__("softframe").geometry.Vec2(390,22),__import__("softframe").geometry.Vec2(442,83),__import__("softframe").geometry.Vec2(420,164))
-      .cubic_to(__import__("softframe").geometry.Vec2(402,125),__import__("softframe").geometry.Vec2(385,110),__import__("softframe").geometry.Vec2(366,103))
-      .cubic_to(__import__("softframe").geometry.Vec2(355,146),__import__("softframe").geometry.Vec2(333,160),__import__("softframe").geometry.Vec2(321,168))
-      .cubic_to(__import__("softframe").geometry.Vec2(324,129),__import__("softframe").geometry.Vec2(314,112),__import__("softframe").geometry.Vec2(303,100))
-      .cubic_to(__import__("softframe").geometry.Vec2(288,146),__import__("softframe").geometry.Vec2(261,163),__import__("softframe").geometry.Vec2(242,171))
-      .cubic_to(__import__("softframe").geometry.Vec2(247,143),__import__("softframe").geometry.Vec2(238,129),__import__("softframe").geometry.Vec2(220,150)).close())
+      .move_to(220,150).cubic_to(Vec2(195,65),Vec2(248,28),Vec2(315,38))
+      .cubic_to(Vec2(390,22),Vec2(442,83),Vec2(420,164))
+      .cubic_to(Vec2(402,125),Vec2(385,110),Vec2(366,103))
+      .cubic_to(Vec2(355,146),Vec2(333,160),Vec2(321,168))
+      .cubic_to(Vec2(324,129),Vec2(314,112),Vec2(303,100))
+      .cubic_to(Vec2(288,146),Vec2(261,163),Vec2(242,171))
+      .cubic_to(Vec2(247,143),Vec2(238,129),Vec2(220,150)).close())
     # Eyes blink briefly, while line art remains intentional and stable.
     blink=any(abs(t-b)<.11 for b in (1.65,3.85))
     eyes=doc.add_layer("Eyes and expression")
     eye_h=3 if blink else 24
     for cx in (275,365):
         _path(eyes,Path(fill=(255,248,232,255),stroke=(44,34,48,255),stroke_width=3)
-            .move_to(cx-24,168).cubic_to(__import__("softframe").geometry.Vec2(cx-8,168-eye_h),__import__("softframe").geometry.Vec2(cx+12,168-eye_h),__import__("softframe").geometry.Vec2(cx+25,168))
-            .cubic_to(__import__("softframe").geometry.Vec2(cx+10,176+eye_h),__import__("softframe").geometry.Vec2(cx-10,176+eye_h),__import__("softframe").geometry.Vec2(cx-24,168)).close())
+            .move_to(cx-24,168).cubic_to(Vec2(cx-8,168-eye_h),Vec2(cx+12,168-eye_h),Vec2(cx+25,168))
+            .cubic_to(Vec2(cx+10,176+eye_h),Vec2(cx-10,176+eye_h),Vec2(cx-24,168)).close())
         if not blink:
             _shape(eyes,"ellipse",(cx-9,157,18,27),(74,129,153,255),(31,46,70,255),2)
             _shape(eyes,"ellipse",(cx-5,161,9,16),(23,35,59,255))
             _shape(eyes,"ellipse",(cx-5,159,6,6),(255,255,255,255))
         _path(eyes,Path(stroke=(31,27,43,255),stroke_width=4,fill=None)
-            .move_to(cx-26,165).cubic_to(__import__("softframe").geometry.Vec2(cx-10,145),__import__("softframe").geometry.Vec2(cx+10,145),__import__("softframe").geometry.Vec2(cx+27,165)))
+            .move_to(cx-26,165).cubic_to(Vec2(cx-10,145),Vec2(cx+10,145),Vec2(cx+27,165)))
     # Nose and mouth.
     _path(eyes,Path(stroke=(153,91,91,180),stroke_width=2,fill=None)
-        .move_to(319,177).cubic_to(__import__("softframe").geometry.Vec2(313,195),__import__("softframe").geometry.Vec2(315,198),__import__("softframe").geometry.Vec2(324,198)))
+        .move_to(319,177).cubic_to(Vec2(313,195),Vec2(315,198),Vec2(324,198)))
     _path(eyes,Path(stroke=(126,55,72,255),stroke_width=2.5,fill=None)
-        .move_to(302,225).cubic_to(__import__("softframe").geometry.Vec2(315,233+math.sin(t*2)*1.2),__import__("softframe").geometry.Vec2(330,233+math.sin(t*2)*1.2),__import__("softframe").geometry.Vec2(342,224)))
+        .move_to(302,225).cubic_to(Vec2(315,233+math.sin(t*2)*1.2),Vec2(330,233+math.sin(t*2)*1.2),Vec2(342,224)))
     # Pressure-varied hair strands and highlights.
     ink=doc.add_layer("Ink and highlights")
     for j in range(7):
