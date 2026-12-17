@@ -104,8 +104,6 @@ class DrawingCanvas:
             ramp=Image.radial_gradient("L").resize((width,height),Image.Resampling.BILINEAR)
         else:
             start=item.get("start",[x,y]); end=item.get("end",[x+bw,y])
-            sx=(float(start[0])-x)*self.scale-left+round(x*self.scale)-left
-            sy=(float(start[1])-y)*self.scale-top+round(y*self.scale)-top
             # Use local coordinates relative to the clipped gradient rectangle.
             sx=(float(start[0])*self.scale-left); sy=(float(start[1])*self.scale-top)
             ex=float(end[0])*self.scale-left; ey=float(end[1])*self.scale-top
