@@ -74,8 +74,8 @@ class CharacterModel:
                 dx=(bone.pivot.x-parent.pivot.x)*world_parent.scale_x
                 dy=(bone.pivot.y-parent.pivot.y)*world_parent.scale_y
                 c=cos(world_parent.rotation); s=sin(world_parent.rotation)
-                position=Vec2(world_parent.position.x+c*dx-s*dy,
-                              world_parent.position.y+s*dx+c*dy)
+                position=Vec2(world_parent.position.x+c*dx-s*dy+pose.x,
+                              world_parent.position.y+s*dx+c*dy+pose.y)
                 rotation=world_parent.rotation+bone.rest_rotation+pose.rotation
                 sx=world_parent.scale_x*pose.scale_x; sy=world_parent.scale_y*pose.scale_y
                 opacity=world_parent.opacity*pose.opacity
