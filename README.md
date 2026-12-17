@@ -1,48 +1,35 @@
 # Softframe
 
-A CPU-first, deterministic 2D illustration and animation engine. It separates still-image illustration from animation so a character design can be developed as a poster, then reused in animated shots. It does not generate AI in-between frames and does not require a GPU.
+Softframe is a CPU-first 2D drawing and animation engine. The current implementation is a programmable engine foundation, not yet a finished end-user drawing studio.
 
-## Current milestones
+## Drawing foundation (engine-foundation branch)
 
-### Animation proof
-- 5-second scene, 120 frames at 24 FPS
-- 960×540 output
-- Breathing, blinking, gaze drift, subtle hair sway and changing warm light
-- Supersampled Pillow drawing, PNG frame sequence and FFmpeg H.264 export
+- Editable layered documents (.sfd JSON): stable layer IDs, visibility, opacity, locking metadata, ordering and blend modes.
+- Vector paths: move, line, cubic Bézier, close, Catmull–Rom smoothing and JSON round-trip.
+- Raster canvas: transparent RGBA output, supersampling, vector fills/strokes, ellipses, rectangles and pressure-aware brush strokes.
+- Brush configuration: RGBA, size, opacity, hardness, spacing and round/square tips.
+- Stroke construction: distance-based sample spacing, pressure interpolation and horizontal/vertical symmetry.
+- Editing history: bounded snapshot-based undo/redo.
+- Blend modes: normal, multiply, screen and additive.
+- Deterministic CPU rendering using Pillow; no GPU or paid inference service is required.
 
-### Illustration / poster study
-- New softframe/poster.py creates a 1536×2048 cinematic character-poster study
-- Authored organic contours using interpolated curves rather than only primitive ellipses and polygons
-- Layered face, eyes, hair locks, clothing folds, atmospheric depth, glow, particles, vignette and typography
-- Deterministic CPU rendering; no diffusion model or GPU required
+### Known drawing-engine gaps
 
-## Requirements
-- Python 3.10+
-- Pillow 10+
-- FFmpeg installed and available on PATH for MP4 export
+This is the first reusable drawing core, not a complete paint application. It still needs a UI/tool interaction layer (pointer capture, zoom/pan, selection/marquee, transform handles, colour picker and palette management), true soft/hard brush-tip rasterization, eraser and flood-fill tools, raster tile storage, clipping masks, adjustment layers, text/glyph handling, SVG import/export, autosave/recovery and performance profiling on large canvases. Layer locking is currently document metadata; callers must enforce it when editing. The current snapshot history is simple and bounded, not yet memory-optimized command/delta history.
 
-## Run animation
-```bash
-python -m pip install -e .
-python -m softframe --output renders/first-scene --duration 5 --fps 24
-```
+## Existing animation and illustration milestones
 
-## Render poster study
-```bash
-python -m softframe.poster renders/softframe-poster.png
-```
+- softframe/scene.py: procedural anime-inspired scene with breathing, blinking, gaze drift and hair motion.
+- softframe/poster.py: standalone high-detail poster illustration study.
+- softframe/render.py: PNG sequence, manifest and FFmpeg export.
 
-## Tests
-```bash
-python -m pip install -e '.[test]'
-pytest
-```
+The poster renderer and animated scene are not yet backed by a shared character model or common editable drawing document. Character design/rigging integration is a later phase.
 
-## Architecture
-- softframe/poster.py: standalone still illustration / poster renderer.
-- softframe/scene.py: current procedural animation scene and deterministic motion functions.
-- softframe/render.py: frame sequence, manifest and FFmpeg export.
+## Install and run
 
-The poster renderer is an architectural step, not a claim of professional hand-drawn anime quality. It demonstrates richer contour construction, layered value and colour, facial detailing, line accents and compositing. The next engineering work is to replace hand-authored one-off paths with reusable drawing primitives, brush/texture support, anatomy and pose assets, and independent character layers that can be rigged.
+    python -m pip install -e '.[test]'
+    pytest -q
+    python -m softframe --output renders/first-scene --duration 5 --fps 24
+    python -m softframe.poster renders/softframe-poster.png
 
-ComfyUI remains an optional future artwork-preparation adapter, not a runtime dependency.
+FFmpeg is required only for MP4 export. Python 3.10+ and Pillow 10+ are required.
