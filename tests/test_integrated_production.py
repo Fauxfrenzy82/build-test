@@ -59,9 +59,9 @@ def test_shot_renderer_composes_background_camera_and_character(tmp_path):
     renderer=CharacterRenderer(doc,character)
     background=Image.new("RGBA",(width,height),(10,20,30,255))
     shot=Shot("closeup",0,3,["hero"],background_path="bg",
-              camera={"x":16,"y":16,"zoom":1.0,"keyframes":[
-                  {"frame":0,"x":16,"y":16,"zoom":1.0},
-                  {"frame":2,"x":16,"y":16,"zoom":1.25}]})
+              camera={"x":0,"y":0,"zoom":1.0,"keyframes":[
+                  {"frame":0,"x":0,"y":0,"zoom":1.0},
+                  {"frame":2,"x":0,"y":0,"zoom":1.25}]})
     project=ProductionProject("Pilot",12,width,height,[Scene("Scene 1",[shot])],["hero"])
     pipeline=ShotRenderer(project,{"hero":renderer},backgrounds={"bg":background})
     result=pipeline.render_project(tmp_path/"render")
