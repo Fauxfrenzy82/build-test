@@ -70,3 +70,19 @@ def test_character_renderer_binds_drawing_layer_and_rig_pose():
     assert still.getpixel((12,12))[3]>0
     assert moved.getpixel((17,12))[3]>0
     assert moved.getpixel((12,12))[3]==0
+
+
+def test_character_timeline_exports_frame_sequence(tmp_path):
+    from softframe.animation.render import render_character_sequence
+    doc=DrawingDocument(32,32)
+    layer=doc.layers[0]
+    layer.elements.append({"type":"rectangle","bounds":[8,8,8,8],"fill":[255,255,255,255]})
+    bone=Bone("root",Vec2(8,8),8)
+    model=CharacterModel("test",32,32,[bone],[CharacterPart("body",layer.id,bone.id,pivot=Vec2(8,8))])
+    renderer=CharacterRenderer(doc,model)
+    timeline=Timeline(12,3,[Track(bone.id,[Keyframe(0,Pose()),Keyframe(2,Pose(x=4))])])
+    result=render_character_sequence(renderer,timeline,tmp_path/"clip")
+    assert result["frames"]==3
+    assert (tmp_path/"clip"/"frames"/"frame_000002.png").exists()
+    manifest=__import__("json").loads((tmp_path/"clip"/"manifest.json").read_text())
+    assert manifest["inbetween_generation"]=="none"
