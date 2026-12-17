@@ -16,3 +16,16 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -e ".[test]"
       - run: pytest -q
+      - name: Install FFmpeg for visual quality gate
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Render five-second drawing quality gate
+        run: python -m softframe.demos.drawing_quality --output artifacts/drawing-quality --duration 5 --fps 24
+      - name: Upload rendered video and source frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: softframe-drawing-quality-${{ github.sha }}
+          path: artifacts/drawing-quality/
+          if-no-files-found: error
+          retention-days: 14
