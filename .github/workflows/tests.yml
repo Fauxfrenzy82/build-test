@@ -14,5 +14,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
       - run: python -m pip install -e ".[test]"
       - run: pytest -q
+      - name: Render audio-backed 1 MB demonstration
+        run: python examples/create_1mb_demo.py --output renders/softframe-1mb-demo --duration 24 --fps 24 --max-bytes 1000000
+      - name: Verify demonstration size and audio stream
+        run: |
+          test "$(stat -c%s renders/softframe-1mb-demo/softframe_scene.mp4)" -le 1000000
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 renders/softframe-1mb-demo/softframe_scene.mp4 | grep -q aac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: softframe-audio-anime-demo-under-1mb
+          path: |
+            renders/softframe-1mb-demo/softframe_scene.mp4
+            renders/softframe-1mb-demo/manifest.json
+            renders/softframe-1mb-demo/softframe_scene.probe.json
+          if-no-files-found: error
+          retention-days: 30
