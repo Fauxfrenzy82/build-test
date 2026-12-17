@@ -29,7 +29,7 @@ def render(
             raise RuntimeError(f"renderer produced invalid frame {i}: {frame.mode} {frame.size}")
         frame.save(frames / f"frame_{i:06d}.png", format="PNG")
     manifest = {
-        "engine": "softframe", "version": "0.1.0", "status": "complete",
+        "engine": "softframe", "version": "0.2.0", "status": "complete",
         "duration_seconds": duration, "fps": fps, "frame_count": total,
         "width": W, "height": H, "inbetween_generation": "none",
         "render_method": "deterministic authored curves and layered 2D drawing",
