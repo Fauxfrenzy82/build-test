@@ -2,7 +2,7 @@
 from __future__ import annotations
 from functools import lru_cache
 from math import ceil, hypot
-from PIL import Image, ImageDraw, ImageChops
+from PIL import Image, ImageDraw, ImageChops, ImageOps
 from .document import DrawingDocument
 from .paths import Path
 from .brush import Brush
@@ -90,6 +90,40 @@ class DrawingCanvas:
                     t=i/steps
                     self._dab_mask(mask,x1+(x2-x1)*t,y1+(y2-y1)*t,p1+(p2-p1)*t,brush,True)
         image.putalpha(ImageChops.subtract(image.getchannel("A"),mask))
+    def _gradient(self,image:Image.Image,item:dict,radial:bool=False)->None:
+        x,y,bw,bh=map(float,item["bounds"])
+        if bw<=0 or bh<=0: raise ValueError("gradient bounds must be positive")
+        left=max(0,round(x*self.scale)); top=max(0,round(y*self.scale))
+        right=min(image.width,round((x+bw)*self.scale)); bottom=min(image.height,round((y+bh)*self.scale))
+        if right<=left or bottom<=top: return
+        width=right-left; height=bottom-top
+        first=tuple(item["color_start"] if not radial else item["color_inner"])
+        last=tuple(item["color_end"] if not radial else item["color_outer"])
+        if len(first)!=4 or len(last)!=4: raise ValueError("gradient colors must be RGBA")
+        if radial:
+            ramp=Image.radial_gradient("L").resize((width,height),Image.Resampling.BILINEAR)
+        else:
+            start=item.get("start",[x,y]); end=item.get("end",[x+bw,y])
+            sx=(float(start[0])-x)*self.scale-left+round(x*self.scale)-left
+            sy=(float(start[1])-y)*self.scale-top+round(y*self.scale)-top
+            # Use local coordinates relative to the clipped gradient rectangle.
+            sx=(float(start[0])*self.scale-left); sy=(float(start[1])*self.scale-top)
+            ex=float(end[0])*self.scale-left; ey=float(end[1])*self.scale-top
+            dx=ex-sx; dy=ey-sy; denom=dx*dx+dy*dy
+            if denom==0: raise ValueError("linear gradient start and end must differ")
+            corners=[(0,0),(width-1,0),(0,height-1),(width-1,height-1)]
+            projections=[((cx-sx)*dx+(cy-sy)*dy)/denom for cx,cy in corners]
+            lo=min(projections); hi=max(projections)
+            source_width=max(2,ceil((hi-lo)*255)+1)
+            values=[round(clamp(lo+i/255,0,1)*255) for i in range(source_width)]
+            source=Image.new("L",(source_width,1)); source.putdata(values)
+            matrix=(dx/denom*255,dy/denom*255,(-sx*dx-sy*dy)/denom*255-lo*255,0,0,0)
+            ramp=source.transform((width,height),Image.Transform.AFFINE,matrix,
+                                  resample=Image.Resampling.BILINEAR)
+        rgb=ImageOps.colorize(ramp,black=first[:3],white=last[:3]).convert("RGBA")
+        alpha=ramp.point(lambda v:round(first[3]+(last[3]-first[3])*v/255))
+        rgb.putalpha(alpha)
+        image.alpha_composite(rgb,(left,top))
     def render(self,background:tuple[int,int,int,int]=(0,0,0,0))->Image.Image:
         w,h=self.document.width*self.scale,self.document.height*self.scale
         composite=Image.new("RGBA",(w,h),background)
@@ -117,6 +151,8 @@ class DrawingCanvas:
                     x,y,rw,rh=map(float,item["bounds"])
                     draw.rectangle((x*self.scale,y*self.scale,(x+rw)*self.scale,(y+rh)*self.scale),
                                    fill=self._rgba(item.get("fill")),outline=self._rgba(item.get("stroke")),width=max(1,round(float(item.get("stroke_width",1))*self.scale)))
+                elif kind=="linear_gradient": self._gradient(image,item,False)
+                elif kind=="radial_gradient": self._gradient(image,item,True)
                 elif kind=="fill":
                     x,y=map(float,item["point"]); color=self._rgba(item["color"])
                     tolerance=int(item.get("tolerance",0))
