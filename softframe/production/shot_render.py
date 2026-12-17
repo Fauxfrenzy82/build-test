@@ -72,15 +72,18 @@ class ShotRenderer:
     def render_shot(self, shot: Shot, output: str | Path) -> dict:
         frames_dir=Path(output)/"frames"; frames_dir.mkdir(parents=True,exist_ok=True)
         for stale in frames_dir.glob("frame_[0-9][0-9][0-9][0-9][0-9][0-9].png"): stale.unlink()
-        default_camera=CameraTransform(float(shot.camera.get("x",self.project.width/2)),
-            float(shot.camera.get("y",self.project.height/2)),
+        # Shot camera x/y are offsets from the project-frame centre; this makes
+        # the default (0, 0) a true neutral camera regardless of project size.
+        default_camera=CameraTransform(self.project.width/2+float(shot.camera.get("x",0.0)),
+            self.project.height/2+float(shot.camera.get("y",0.0)),
             float(shot.camera.get("zoom",1.0)),float(shot.camera.get("rotation",0.0)))
         camera_track=CameraTrack()
         raw_keys=shot.camera.get("keyframes",[])
         if raw_keys:
             from .camera import CameraKeyframe
             camera_track=CameraTrack([CameraKeyframe(int(k["frame"]),
-                CameraTransform(float(k.get("x",default_camera.x)),float(k.get("y",default_camera.y)),
+                CameraTransform(self.project.width/2+float(k.get("x",0.0)),
+                    self.project.height/2+float(k.get("y",0.0)),
                     float(k.get("zoom",default_camera.zoom)),float(k.get("rotation",default_camera.rotation))),
                 k.get("interpolation","smooth")) for k in raw_keys])
         for local_frame in range(shot.duration_frames):
