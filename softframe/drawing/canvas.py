@@ -64,7 +64,7 @@ class DrawingCanvas:
                 elif kind=="rectangle":
                     x,y,rw,rh=map(float,item["bounds"])
                     draw.rectangle((x*self.scale,y*self.scale,(x+rw)*self.scale,(y+rh)*self.scale),
-                                   fill=item.get("fill"),outline=item.get("stroke"),width=max(1,round(float(item.get("stroke_width",1))*self.scale)))
+                                   fill=self._rgba(item.get("fill")),outline=self._rgba(item.get("stroke")),width=max(1,round(float(item.get("stroke_width",1))*self.scale)))
                 else: raise ValueError(f"unsupported drawing element type: {kind}")
             if layer.opacity<1: image.putalpha(image.getchannel("A").point(lambda a:round(a*layer.opacity)))
             if layer.blend_mode=="normal": composite=Image.alpha_composite(composite,image)
