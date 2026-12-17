@@ -38,18 +38,20 @@ class DrawingCanvas:
     def _xy(self,p:Vec2)->tuple[float,float]: return (p.x*self.scale,p.y*self.scale)
     @staticmethod
     def _rgba(value): return tuple(value) if value is not None else None
-    def _stamp(self,image:Image.Image,x:float,y:float,pressure:float,brush:Brush)->None:
+    def _dab_mask(self,mask:Image.Image,x:float,y:float,pressure:float,brush:Brush,erase:bool=False)->None:
         diameter=max(1,round(brush.size_at(pressure)*self.scale))
         left=round(x*self.scale-diameter/2); top=round(y*self.scale-diameter/2)
-        alpha=round(255*brush.color[3]/255*brush.opacity_at(pressure))
+        alpha=round(255*(brush.opacity_at(pressure))*(1 if erase else brush.color[3]/255))
         if alpha<=0: return
-        if brush.tip=="square":
-            patch=Image.new("RGBA",(diameter,diameter),(*brush.color[:3],alpha))
-            image.alpha_composite(patch,(left,top)); return
-        mask=_round_tip_mask(diameter,round(brush.hardness*100))
-        if alpha<255: mask=mask.point(lambda v:round(v*alpha/255))
-        patch=Image.new("RGBA",(diameter,diameter),(*brush.color[:3],0))
-        patch.putalpha(mask); image.alpha_composite(patch,(left,top))
+        if brush.tip=="square": patch=Image.new("L",(diameter,diameter),alpha)
+        else:
+            patch=_round_tip_mask(diameter,round(brush.hardness*100))
+            if alpha<255: patch=patch.point(lambda v:round(v*alpha/255))
+        x0=max(0,left); y0=max(0,top); x1=min(mask.width,left+diameter); y1=min(mask.height,top+diameter)
+        if x1<=x0 or y1<=y0: return
+        existing=mask.crop((x0,y0,x1,y1))
+        dab=patch.crop((x0-left,y0-top,x1-left,y1-top))
+        mask.paste(ImageChops.lighter(existing,dab),(x0,y0))
     def _stroke(self,image:Image.Image,item:dict)->None:
         points=item.get("points",[])
         if not points: return
@@ -57,44 +59,36 @@ class DrawingCanvas:
         for p in points:
             if len(p)<2: raise ValueError("stroke points require x and y")
             samples.append((float(p[0]),float(p[1]),clamp(float(p[2]) if len(p)>2 else 1.0,0.0,1.0)))
-        if len(samples)==1:
-            x,y,pressure=samples[0]; self._stamp(image,x,y,pressure,brush); return
-        spacing=max(.25,brush.size*brush.spacing)
-        for a,b in zip(samples,samples[1:]):
-            x1,y1,p1=a; x2,y2,p2=b; distance=hypot(x2-x1,y2-y1)
-            steps=max(1,ceil(distance/spacing))
-            for i in range(steps+1):
-                t=i/steps
-                self._stamp(image,x1+(x2-x1)*t,y1+(y2-y1)*t,p1+(p2-p1)*t,brush)
-    def _erase(self,image:Image.Image,item:dict)->None:
-        """Erase with the same hardness, pressure, spacing and tip geometry as ink."""
-        points=item.get("points",[])
-        if not points: return
-        brush=Brush(**item.get("brush",{}))
         mask=Image.new("L",image.size,0)
-        # Draw the brush footprint into an alpha mask; use a dedicated mask image to
-        # avoid the colour/alpha of the eraser brush affecting deletion strength.
-        for p in points:
-            if len(p)<2: raise ValueError("erase points require x and y")
-        samples=[(float(p[0]),float(p[1]),clamp(float(p[2]) if len(p)>2 else 1.0,0,1)) for p in points]
-        def dab(x,y,pressure):
-            diameter=max(1,round(brush.size_at(pressure)*self.scale))
-            left=round(x*self.scale-diameter/2); top=round(y*self.scale-diameter/2)
-            alpha=round(255*brush.opacity_at(pressure))
-            if brush.tip=="square":
-                patch=Image.new("L",(diameter,diameter),alpha)
-            else:
-                patch=_round_tip_mask(diameter,round(brush.hardness*100))
-                if alpha<255: patch=patch.point(lambda v:round(v*alpha/255))
-            mask.paste(patch,(left,top))
-        if len(samples)==1: dab(*samples[0])
+        if len(samples)==1: self._dab_mask(mask,*samples[0],brush)
         else:
             spacing=max(.25,brush.size*brush.spacing)
             for a,b in zip(samples,samples[1:]):
                 x1,y1,p1=a; x2,y2,p2=b; distance=hypot(x2-x1,y2-y1)
                 steps=max(1,ceil(distance/spacing))
                 for i in range(steps+1):
-                    t=i/steps; dab(x1+(x2-x1)*t,y1+(y2-y1)*t,p1+(p2-p1)*t)
+                    t=i/steps
+                    self._dab_mask(mask,x1+(x2-x1)*t,y1+(y2-y1)*t,p1+(p2-p1)*t,brush)
+        ink=Image.new("RGBA",image.size,(*brush.color[:3],0)); ink.putalpha(mask)
+        image.alpha_composite(ink)
+    def _erase(self,image:Image.Image,item:dict)->None:
+        """Erase using a max-combined pressure mask, independent of sample overlap."""
+        points=item.get("points",[])
+        if not points: return
+        brush=Brush(**item.get("brush",{})); samples=[]
+        for p in points:
+            if len(p)<2: raise ValueError("erase points require x and y")
+            samples.append((float(p[0]),float(p[1]),clamp(float(p[2]) if len(p)>2 else 1.0,0.0,1.0)))
+        mask=Image.new("L",image.size,0)
+        if len(samples)==1: self._dab_mask(mask,*samples[0],brush,True)
+        else:
+            spacing=max(.25,brush.size*brush.spacing)
+            for a,b in zip(samples,samples[1:]):
+                x1,y1,p1=a; x2,y2,p2=b; distance=hypot(x2-x1,y2-y1)
+                steps=max(1,ceil(distance/spacing))
+                for i in range(steps+1):
+                    t=i/steps
+                    self._dab_mask(mask,x1+(x2-x1)*t,y1+(y2-y1)*t,p1+(p2-p1)*t,brush,True)
         image.putalpha(ImageChops.subtract(image.getchannel("A"),mask))
     def render(self,background:tuple[int,int,int,int]=(0,0,0,0))->Image.Image:
         w,h=self.document.width*self.scale,self.document.height*self.scale
