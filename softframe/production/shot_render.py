@@ -1,12 +1,15 @@
 """Deterministic shot compositor: backgrounds, rigged characters, cels and camera."""
 from __future__ import annotations
 import json
+import shutil
+import tempfile
 from pathlib import Path
 from PIL import Image
 from ..animation.exposure import ExposureSheet
 from ..animation.timeline import Timeline
 from ..character_render import CharacterRenderer
 from ..drawing.canvas import DrawingCanvas
+from ..video import export_video
 from .camera import CameraTransform, CameraTrack
 from .project import ProductionProject, Shot
 
@@ -46,8 +49,6 @@ class ShotRenderer:
             if not path.is_file(): raise FileNotFoundError(f"background not found: {path}")
             with Image.open(path) as opened: source=opened.convert("RGBA")
         if isinstance(source,(list,tuple)):
-            # Explicit back-to-front planes. Each plane can be independently scaled,
-            # positioned and opacity-adjusted before the shot camera is applied.
             composite=Image.new("RGBA",size,(0,0,0,0))
             for plane in source:
                 if not isinstance(plane,dict) or not isinstance(plane.get("image"),Image.Image):
@@ -66,7 +67,6 @@ class ShotRenderer:
                 composite.alpha_composite(image,(x,y))
             return composite
         source=source.convert("RGBA")
-        # Cover-fit preserves aspect ratio; crop is centered before camera motion.
         scale=max(size[0]/source.width,size[1]/source.height)
         fitted=source.resize((round(source.width*scale),round(source.height*scale)),Image.Resampling.LANCZOS)
         left=(fitted.width-size[0])//2; top=(fitted.height-size[1])//2
@@ -93,8 +93,6 @@ class ShotRenderer:
     def render_shot(self, shot: Shot, output: str | Path) -> dict:
         frames_dir=Path(output)/"frames"; frames_dir.mkdir(parents=True,exist_ok=True)
         for stale in frames_dir.glob("frame_[0-9][0-9][0-9][0-9][0-9][0-9].png"): stale.unlink()
-        # Shot camera x/y are offsets from the project-frame centre; this makes
-        # the default (0, 0) a true neutral camera regardless of project size.
         default_camera=CameraTransform(self.project.width/2+float(shot.camera.get("x",0.0)),
             self.project.height/2+float(shot.camera.get("y",0.0)),
             float(shot.camera.get("zoom",1.0)),float(shot.camera.get("rotation",0.0)))
@@ -127,15 +125,46 @@ class ShotRenderer:
             "shot_id":shot.id,"shot_name":shot.name,"fps":self.project.fps,
             "frame_count":shot.duration_frames,"width":self.project.width,"height":self.project.height,
             "tracks":["background","authored-cels","characters","camera"],"video_exported":False,
-            "inbetween_generation":"none","frames":"frames/frame_%06d.png"}
+            "audio_included":False,"inbetween_generation":"none","frames":"frames/frame_%06d.png"}
         Path(output).mkdir(parents=True,exist_ok=True)
         (Path(output)/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
         return {"frames":shot.duration_frames,"manifest":str(Path(output)/"manifest.json")}
 
-    def render_project(self, output: str | Path) -> list[dict]:
-        root=Path(output); root.mkdir(parents=True,exist_ok=True); results=[]
-        for scene_index,scene in enumerate(self.project.scenes):
-            for shot_index,shot in enumerate(scene.shots):
-                target=root/f"scene_{scene_index:03d}_shot_{shot_index:03d}"
-                results.append(self.render_shot(shot,target))
-        return results
+    def render_shot_video(self, shot: Shot, output: str | Path,
+                          audio_path: str | Path | None = None,
+                          max_bytes: int | None = None, loop_audio: bool = False) -> dict:
+        """Render one production shot directly to a verified MP4."""
+        with tempfile.TemporaryDirectory(prefix="softframe-shot-") as temporary:
+            rendered=self.render_shot(shot,Path(temporary)/"shot")
+            result=export_video(Path(temporary)/"shot"/"frames",output,self.project.fps,
+                                audio_path,max_bytes,loop_audio)
+        result["manifest"]=rendered["manifest"]
+        return result
+
+    def render_project_video(self, output: str | Path,
+                             audio_path: str | Path | None = None,
+                             max_bytes: int | None = None, loop_audio: bool = False) -> dict:
+        """Render every project shot in order, concatenate frames, then mux one soundtrack."""
+        with tempfile.TemporaryDirectory(prefix="softframe-project-") as temporary:
+            root=Path(temporary); combined=root/"frames"; combined.mkdir()
+            cursor=0; shot_results=[]
+            for scene_index,scene in enumerate(self.project.scenes):
+                for shot_index,shot in enumerate(scene.shots):
+                    target=root/f"scene_{scene_index:03d}_shot_{shot_index:03d}"
+                    rendered=self.render_shot(shot,target)
+                    for frame in sorted((target/"frames").glob("frame_[0-9][0-9][0-9][0-9][0-9][0-9].png")):
+                        shutil.copyfile(frame,combined/f"frame_{cursor:06d}.png")
+                        cursor+=1
+                    shot_results.append({"scene":scene.name,"shot":shot.name,"frames":rendered["frames"]})
+            if cursor == 0:
+                raise ValueError("production project contains no rendered shots")
+            result=export_video(combined,output,self.project.fps,audio_path,max_bytes,loop_audio)
+        manifest={"engine":"softframe","kind":"production-project-video","project_id":self.project.id,
+                  "project_name":self.project.name,"fps":self.project.fps,"frame_count":cursor,
+                  "duration_seconds":cursor/self.project.fps,"shots":shot_results,
+                  "video_exported":True,"audio_included":result["audio_included"],
+                  "video_bytes":result["bytes"],"max_video_bytes":max_bytes}
+        manifest_path=Path(output).with_suffix(".manifest.json")
+        manifest_path.write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+        result["manifest"]=str(manifest_path)
+        return result
