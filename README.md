@@ -1,58 +1,81 @@
 # Softframe
 
-Softframe is a CPU-first 2D drawing and animation engine. This branch advances the reusable drawing core; it is not yet a finished end-user painting studio.
+Softframe is a CPU-first 2D illustration and anime-frame production engine. The intended production flow is **editable drawing artwork → authored cels → exposure-sheet timing → finished composited PNG frames → optional video export**. It does not capture or present the act of drawing as the animation.
 
-## Drawing engine foundation
+## Drawing engine
 
-- Editable layered .sfd JSON documents with stable IDs, visibility, opacity, ordering, blend modes and lock metadata.
-- Editable vector paths: move, line, cubic Bézier, close, Catmull–Rom smoothing and JSON round-trip.
-- Raster canvas: transparent RGBA output, supersampling, vector fills/strokes, ellipses and rectangles.
-- Brush engine: configurable RGBA, size, opacity, hardness, spacing, round/square tips and pressure-aware stroke sampling.
-- Symmetry: horizontal and vertical mirrored stroke generation.
-- Eraser strokes that remove pixels from the active layer.
-- Layer compositing: normal, multiply, screen and additive modes.
-- Affine path transforms and SVG export for vector artwork.
-- Bounded undo/redo history.
-- Named RGBA palettes and a tolerance-based flood-fill tool.
-- Line-art cleanup: Ramer–Douglas–Peucker path/stroke simplification, closed-contour preservation and configurable accidental micro-stroke removal.
-- Pressure response curves, minimum nib size, pressure-controlled opacity, stable per-stroke alpha and optional stylus stabilization.
-- Sparse 256px tiled RGBA raster layers; only touched tiles are allocated, and paint/erase operations can be constrained by a selection.
-- Portable `.sfpkg` packages store editable vector documents and raster tiles as separate compressed PNG assets.
-- Clipping layers and lock-aware layer editing operations.
-- Linear and radial gradient fills; geometric selections with add/subtract/intersect/xor, inversion and feathering.
-- SVG import for editable paths and common primitives (rectangles, circles, ellipses, lines, polygons and polylines), including common path commands and affine transforms.
-- Deterministic Pillow rendering; no GPU or paid inference service is required.
+- Editable layered vector documents with stable IDs, visibility, opacity, ordering, blend modes and lock metadata.
+- Editable paths, Bézier curves, SVG import/export and common vector primitives.
+- Pressure-aware brush strokes, opacity/hardness response, stabilization, erasing and symmetry.
+- Sparse 256px tiled RGBA raster layers, selection-constrained paint/erase and transparent tile reclamation.
+- Linear/radial gradients, flood fill, geometric selection operations, clipping and layer compositing.
+- Portable `.sfpkg` packages containing editable vector documents and compressed raster tiles.
+- Deterministic Pillow rasterization; CPU-only, with no GPU or paid inference dependency.
 
-## Honest limitations still open
+## Drawing-to-anime-frame production
 
-The engine still needs a full user-facing drawing workspace and pointer interaction layer (zoom/pan, transform handles, colour picker and palette management), selection-aware vector editing, adjustment layers, text/glyph handling, autosave/recovery and performance profiling on large canvases. Undo/redo is snapshot-based and should become command/delta based for large canvases. Brush texture engines, tilt/rotation-aware nibs and large-canvas stress tests remain open.
+- `ExposureSheet` maps hand-authored drawing documents (cels) to frame ranges.
+- `render_exposure_sequence` turns those cels into finished, full-canvas PNG frames.
+- Tracks composite in declared back-to-front order; transparent gaps remain transparent.
+- Held cels reuse the exact same artwork. No fake in-betweens are invented.
+- A manifest records frame count, dimensions, FPS, track order and source drawing IDs.
+- Stale numbered frames are removed before a sequence is regenerated.
 
-## Existing animation and illustration
+Example:
 
-- softframe/scene.py: procedural anime-inspired scene with breathing, blinking, gaze drift and hair motion.
-- softframe/poster.py: standalone high-detail poster illustration study.
-- softframe/render.py: PNG sequence, manifest and FFmpeg export. It now clears stale numbered frames before rerender and verifies the exported MP4 dimensions and frame count with FFprobe.
+```python
+from softframe.drawing import DrawingDocument
+from softframe.animation import CelExposure, ExposureTrack, ExposureSheet, render_exposure_sequence
 
-The poster renderer and animated scene are not yet backed by a shared character model or common editable drawing document. Character construction, anatomy/pose assets, rigging, timeline, storyboards, scene management, audio/lip-sync and production integration remain subsequent stages.
+# Each cel is a complete editable illustration document.
+cel_a = DrawingDocument.load("art/character-neutral.sfd")
+cel_b = DrawingDocument.load("art/character-turn.sfd")
 
-## Five-second drawing quality gate\n\nRender a five-second, 24-FPS animated illustration using the drawing engine:\n\n    python -m softframe.demos.drawing_quality --output renders/drawing-quality --duration 5 --fps 24\n\nThe command writes 120 PNG frames, a manifest and an MP4 after FFmpeg/FFprobe validation. GitHub Actions runs this quality gate on every tested pull request and main-branch push, then uploads the video and source frames as a 14-day artifact.\n\n## Install and run
+sheet = ExposureSheet(fps=24, duration_frames=48, tracks=[
+    ExposureTrack("character", [
+        CelExposure(0, 12, "neutral"),
+        CelExposure(12, 12, "turn"),
+        CelExposure(24, 24, "neutral"),
+    ])
+])
 
-    python -m pip install -e '.[test]'
-    pytest -q
-    python -m softframe --output renders/first-scene --duration 5 --fps 24
-    python -m softframe.poster renders/softframe-poster.png
+render_exposure_sequence(
+    sheet,
+    {"neutral": cel_a, "turn": cel_b},
+    "renders/shot-01",
+    scale=2,
+)
+```
 
-FFmpeg and FFprobe are required only for MP4 export. Python 3.10+ and Pillow 10+ are required.
+This produces a sequence of finished PNG images in `renders/shot-01/frames/` plus `manifest.json`. It does not create an MP4.
 
+## Optional video export
 
-## Character, animation and production foundations (character-production-core branch)
+The general scene renderer also defaults to PNG frames only. MP4 encoding is an explicit opt-in:
 
-- Character assets define a hierarchy of named bones, parent links, rest pivots, reusable drawing-layer parts and per-part pivots.
-- Rig evaluation resolves local keyframe poses into hierarchical world-space bone transforms.
-- CharacterRenderer binds the drawing document to the rig and renders independently layered parts through the computed transforms.
-- Animation timelines support per-target keyframes, linear/smooth/hold interpolation, shortest-arc angle interpolation, frame sampling and JSON serialization.
-- Exposure sheets map frame ranges to hand-authored drawing cels; gaps remain blank and held cels are reused without synthesizing drawings.
-- Timeline-driven character rendering exports numbered PNG sequences and manifests.
-- Production project data structures define output settings, scenes, shot ranges, character references, camera metadata and storyboard panels.
+```bash
+# Frames only (default)
+python -m softframe --output renders/shot --duration 5 --fps 24
 
-These are data/rendering foundations. They do not yet provide a graphical rig editor, inverse kinematics, mesh/warp deformation, automatic in-between drawing, exposure-sheet UI, audio playback or full scene compositor.
+# Only when a video is explicitly wanted
+python -m softframe --output renders/shot --duration 5 --fps 24 --video
+```
+
+GitHub Actions runs unit tests only. It does not install FFmpeg, render a video, or upload video artifacts.
+
+## Character and production foundations
+
+Softframe also contains character bone hierarchies, drawing-layer part bindings, keyframe timelines, exposure-sheet data, storyboard panels and scene/shot project data. The next integration stage is a complete shot compositor that combines character rigs, hand-drawn cel tracks, backgrounds and camera transforms in a single production timeline.
+
+## Honest remaining limitations
+
+This is an engine foundation, not yet a complete studio. The user-facing drawing workspace, advanced anatomy/pose construction tools, rig editor, inverse kinematics, mesh deformation, audio/lip-sync, camera-aware scene compositor, autosave/recovery and large-canvas profiling still need development. The cel-to-frame path is implemented independently of video export so drawing quality can improve without changing the export stage.
+
+## Install and test
+
+```bash
+python -m pip install -e ".[test]"
+pytest -q
+```
+
+Python 3.10+ and Pillow 10+ are required. FFmpeg/FFprobe are needed only for the optional MP4 export path.
