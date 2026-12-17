@@ -20,8 +20,8 @@ class CharacterRenderer:
         if sx==0 or sy==0: return Image.new("RGBA",image.size,(0,0,0,0))
         c=cos(pose.rotation); s=sin(pose.rotation)
         px=part_pivot.x*self.scale; py=part_pivot.y*self.scale
-        dx=(part_pivot.x-bone.pivot.x)*self.scale*sx
-        dy=(part_pivot.y-bone.pivot.y)*self.scale*sy
+        dx=(part_pivot.x-bone.pivot.x)*sx
+        dy=(part_pivot.y-bone.pivot.y)*sy
         tx=(pose.position.x+c*dx-s*dy)*self.scale
         ty=(pose.position.y+s*dx+c*dy)*self.scale
         a=c/sx; b=s/sx; cc=-s/sy; d=c/sy
