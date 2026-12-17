@@ -63,13 +63,27 @@ python -m softframe --output renders/shot --duration 5 --fps 24 --video
 
 GitHub Actions runs unit tests only. It does not install FFmpeg, render a video, or upload video artifacts.
 
-## Character and production foundations
+## Character construction and posing
 
-Softframe also contains character bone hierarchies, drawing-layer part bindings, keyframe timelines, exposure-sheet data, storyboard panels and scene/shot project data. The next integration stage is a complete shot compositor that combines character rigs, hand-drawn cel tracks, backgrounds and camera transforms in a single production timeline.
+- `AnatomyProfile` supplies adjustable head-unit proportion landmarks for stylized figure construction.
+- `build_humanoid_skeleton` creates a proportion-driven editable starter hierarchy.
+- `PoseConstraintSet` applies per-joint rotation, scale, translation and opacity limits without mutating authored keyframes.
+- Existing bone hierarchies bind separated drawing layers to character parts; keyframe tracks animate those rigs deterministically.
 
-## Honest remaining limitations
+These are construction and posing controls, not automatic anatomy recognition or a substitute for authored character art.
 
-This is an engine foundation, not yet a complete studio. The user-facing drawing workspace, advanced anatomy/pose construction tools, rig editor, inverse kinematics, mesh deformation, audio/lip-sync, camera-aware scene compositor, autosave/recovery and large-canvas profiling still need development. The cel-to-frame path is implemented independently of video export so drawing quality can improve without changing the export stage.
+## Integrated shot production
+
+- `CameraTransform` supports pan, zoom and rotation; `CameraTrack` interpolates camera moves with linear, smooth or hold timing.
+- `ShotRenderer` composes a shot in explicit order: background → authored cel tracks → rigged characters → camera.
+- It renders each shot to finished PNG frames and writes a provenance manifest. It never exports video.
+- `ProductionProject` validates scene/shot/character references; shot rendering rejects missing character renderers, drawings, and incompatible FPS/canvas dimensions.
+
+A minimal CPU-only shot can be assembled from `ProductionProject`, `CharacterRenderer`, `Timeline`, `ExposureSheet`, and `ShotRenderer`. The lower-level `render_exposure_sequence` remains available for cel-only output.
+
+## Remaining studio work
+
+Softframe now has a connected deterministic path from proportion guides and editable drawing layers through character rigs, authored cels, camera-aware shot composition and finished frame sequences. It is still not a full commercial animation studio: a polished interactive drawing/rigging workspace, IK solvers, mesh/puppet deformation, audio and lip-sync, scene transitions, render caching, autosave/recovery and large-canvas profiling remain separate development areas. No generated in-betweens are claimed; timing is interpolated only for authored rig/camera transforms, while cel artwork holds exactly as exposed.
 
 ## Install and test
 
