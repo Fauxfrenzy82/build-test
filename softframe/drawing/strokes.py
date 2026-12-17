@@ -1,4 +1,4 @@
-"""Stroke construction, pressure sampling and optional bilateral symmetry."""
+"""Stroke construction, pressure sampling, stabilization and bilateral symmetry."""
 from __future__ import annotations
 from dataclasses import dataclass
 from math import hypot
@@ -9,16 +9,26 @@ class StrokePoint:
     x:float
     y:float
     pressure:float=1.0
-    def as_list(self)->list[float]: return [self.x,self.y,max(0.0,min(2.0,self.pressure))]
+    def as_list(self)->list[float]: return [self.x,self.y,max(0.0,min(1.0,self.pressure))]
 
 class StrokeBuilder:
-    def __init__(self,brush:Brush,spacing:float|None=None,mirror_x:float|None=None,mirror_y:float|None=None):
-        self.brush=brush; self.spacing=spacing if spacing is not None else max(0.5,brush.size*brush.spacing)
+    def __init__(self,brush:Brush,spacing:float|None=None,mirror_x:float|None=None,
+                 mirror_y:float|None=None,stabilization:float=0.0):
+        self.brush=brush; self.spacing=spacing if spacing is not None else max(.5,brush.size*brush.spacing)
         if self.spacing<=0: raise ValueError("spacing must be positive")
-        self.mirror_x=mirror_x; self.mirror_y=mirror_y; self.points:list[StrokePoint]=[]
+        if not 0<=stabilization<1: raise ValueError("stabilization must be in [0, 1)")
+        self.stabilization=stabilization
+        self.mirror_x=mirror_x; self.mirror_y=mirror_y
+        self.points:list[StrokePoint]=[]; self._filtered:StrokePoint|None=None
     def add(self,x:float,y:float,pressure:float=1.0)->None:
-        p=StrokePoint(float(x),float(y),max(0.0,min(2.0,float(pressure))))
-        if not self.points: self.points.append(p); return
+        raw=StrokePoint(float(x),float(y),max(0.0,min(1.0,float(pressure))))
+        if self._filtered is None:
+            self._filtered=raw; self.points.append(raw); return
+        previous=self._filtered; k=1.0-self.stabilization
+        p=StrokePoint(previous.x+(raw.x-previous.x)*k,
+                      previous.y+(raw.y-previous.y)*k,
+                      previous.pressure+(raw.pressure-previous.pressure)*k)
+        self._filtered=p
         last=self.points[-1]; distance=hypot(p.x-last.x,p.y-last.y)
         if distance==0: self.points[-1]=p; return
         count=max(1,int(distance/self.spacing))
@@ -29,7 +39,7 @@ class StrokeBuilder:
                                            last.pressure+(p.pressure-last.pressure)*t))
         if self.points[-1]!=p: self.points.append(p)
     def elements(self)->list[dict]:
-        if len(self.points)<2: return []
+        if len(self.points)<1: return []
         brush={"name":self.brush.name,"color":list(self.brush.color),"size":self.brush.size,
                "opacity":self.brush.opacity,"hardness":self.brush.hardness,"spacing":self.brush.spacing,"tip":self.brush.tip,
                "min_size_ratio":self.brush.min_size_ratio,"pressure_size":self.brush.pressure_size,
