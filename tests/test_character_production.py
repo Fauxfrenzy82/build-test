@@ -1,0 +1,46 @@
+import math
+import pytest
+from softframe.geometry import Vec2
+from softframe.character import Bone, CharacterPart, CharacterModel
+from softframe.drawing import DrawingDocument
+from softframe.animation import Pose, Keyframe, Track, Timeline
+from softframe.production import StoryboardPanel, Shot, Scene, ProductionProject
+
+def test_character_bone_hierarchy_and_layer_binding():
+    doc=DrawingDocument(100,160)
+    root=Bone("torso",Vec2(50,40),30)
+    arm=Bone("upper-arm",Vec2(65,55),24,parent_id=root.id)
+    model=CharacterModel("Mika",100,160,[root,arm],[CharacterPart("arm",doc.layers[0].id,arm.id)])
+    model.validate({layer.id for layer in doc.layers})
+    assert CharacterModel.from_dict(model.to_dict()).bones[1].parent_id==root.id
+
+def test_character_rejects_bone_cycles_and_missing_layers():
+    a=Bone("a",Vec2(),10); b=Bone("b",Vec2(),10,parent_id=a.id); a.parent_id=b.id
+    with pytest.raises(ValueError): CharacterModel("bad",10,10,[a,b]).validate()
+    model=CharacterModel("bad",10,10,parts=[CharacterPart("hair","missing")])
+    with pytest.raises(ValueError): model.validate(set())
+
+def test_timeline_linear_smooth_and_angle_interpolation():
+    track=Track("arm",[Keyframe(0,Pose(rotation=math.radians(350),x=0)),
+                       Keyframe(10,Pose(rotation=math.radians(10),x=10))])
+    mid=track.sample(5)
+    assert mid.x==5
+    assert abs(abs(mid.rotation)-2*math.pi)<1e-6
+    hold=Track("eye",[Keyframe(0,Pose(opacity=1), "hold"),Keyframe(8,Pose(opacity=0))])
+    assert hold.sample(7).opacity==1
+
+def test_timeline_serialization_and_range_validation():
+    timeline=Timeline(24,12,[Track("head",[Keyframe(0,Pose()),Keyframe(11,Pose(x=5))])])
+    clone=Timeline.from_dict(timeline.to_dict())
+    assert clone.sample(11)["head"].x==5
+    with pytest.raises(ValueError): Timeline(24,10,[Track("x",[Keyframe(10,Pose())])])
+
+def test_production_project_scene_shots_and_storyboard(tmp_path):
+    shot=Shot("close-up",0,48,["hero"])
+    scene=Scene("arrival",[shot],[StoryboardPanel(0,"Character enters the room")])
+    project=ProductionProject("Pilot",24,1920,1080,[scene],["hero"])
+    project.save(tmp_path/"pilot.sfp")
+    clone=ProductionProject.load(tmp_path/"pilot.sfp")
+    assert clone.scenes[0].shots[0].duration_frames==48
+    clone.scenes[0].shots[0].character_ids=["unknown"]
+    with pytest.raises(ValueError): clone.validate()
