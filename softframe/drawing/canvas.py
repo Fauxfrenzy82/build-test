@@ -89,6 +89,11 @@ class DrawingCanvas:
                     x,y,rw,rh=map(float,item["bounds"])
                     draw.rectangle((x*self.scale,y*self.scale,(x+rw)*self.scale,(y+rh)*self.scale),
                                    fill=self._rgba(item.get("fill")),outline=self._rgba(item.get("stroke")),width=max(1,round(float(item.get("stroke_width",1))*self.scale)))
+                elif kind=="fill":
+                    x,y=map(float,item["point"]); color=self._rgba(item["color"])
+                    tolerance=int(item.get("tolerance",0))
+                    if not 0<=tolerance<=255: raise ValueError("fill tolerance must be between 0 and 255")
+                    ImageDraw.floodfill(image,(round(x*self.scale),round(y*self.scale)),color,thresh=tolerance)
                 else: raise ValueError(f"unsupported drawing element type: {kind}")
             if layer.opacity<1: image.putalpha(image.getchannel("A").point(lambda a:round(a*layer.opacity)))
             if layer.blend_mode=="normal": composite=Image.alpha_composite(composite,image)
