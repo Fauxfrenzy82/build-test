@@ -1,16 +1,39 @@
-"""CPU raster canvas for layered documents; vector paths remain editable in the document."""
+"""CPU rasterizer for editable layered vector and pressure-sensitive raster strokes."""
 from __future__ import annotations
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageChops, ImageMath
 from .document import DrawingDocument
 from .paths import Path
 from .brush import Brush
-from ..geometry import Vec2
+from ..geometry import Vec2, clamp
 
 class DrawingCanvas:
     def __init__(self,document:DrawingDocument,scale:int=1):
         if scale<1: raise ValueError("scale must be >= 1")
         self.document=document; self.scale=scale
     def _xy(self,p:Vec2)->tuple[float,float]: return (p.x*self.scale,p.y*self.scale)
+    def _stroke(self,draw:ImageDraw.ImageDraw,item:dict,layer_opacity:float)->None:
+        points=item.get("points",[])
+        if len(points)<2: return
+        brush=Brush(**item.get("brush",{}))
+        samples=[]
+        for p in points:
+            if len(p)<2: raise ValueError("stroke points require x and y")
+            pressure=clamp(float(p[2]) if len(p)>2 else 1.0,0.0,2.0)
+            samples.append((float(p[0])*self.scale,float(p[1])*self.scale,pressure))
+        base_alpha=brush.color[3]*brush.opacity*layer_opacity
+        rgba=(*brush.color[:3],round(base_alpha))
+        if brush.tip=="square":
+            for x,y,pressure in samples:
+                r=max(1,round(brush.size*self.scale*pressure/2))
+                draw.rectangle((x-r,y-r,x+r,y+r),fill=rgba)
+        else:
+            for a,b in zip(samples,samples[1:]):
+                x1,y1,p1=a; x2,y2,p2=b
+                width=max(1,round(brush.size*self.scale*(p1+p2)/2))
+                draw.line((x1,y1,x2,y2),fill=rgba,width=width)
+                for x,y,pressure in (a,b):
+                    r=max(1,round(brush.size*self.scale*pressure/2))
+                    draw.ellipse((x-r,y-r,x+r,y+r),fill=rgba)
     def render(self,background:tuple[int,int,int,int]=(0,0,0,0))->Image.Image:
         w,h=self.document.width*self.scale,self.document.height*self.scale
         composite=Image.new("RGBA",(w,h),background)
@@ -20,25 +43,28 @@ class DrawingCanvas:
             for item in layer.elements:
                 kind=item.get("type")
                 if kind=="path":
-                    path=Path.from_dict(item)
-                    pts=[self._xy(p) for p in path.points()]
+                    path=Path.from_dict(item); pts=[self._xy(p) for p in path.points()]
                     if len(pts)>=2:
                         if path.fill is not None and len(pts)>=3: draw.polygon(pts,fill=path.fill)
                         if path.stroke is not None: draw.line(pts,fill=path.stroke,width=max(1,round(path.stroke_width*self.scale)),joint="curve")
-                elif kind=="stroke":
-                    pts=[self._xy(Vec2(float(p[0]),float(p[1]))) for p in item.get("points",[])]
-                    if len(pts)>=2:
-                        brush=Brush(**item.get("brush",{}))
-                        color=(*brush.color[:3],round(brush.color[3]*brush.opacity*layer.opacity))
-                        draw.line(pts,fill=color,width=max(1,round(brush.size*self.scale)),joint="curve")
-                        r=max(1,round(brush.size*self.scale/2))
-                        for x,y in (pts[0],pts[-1]): draw.ellipse((x-r,y-r,x+r,y+r),fill=color)
+                elif kind=="stroke": self._stroke(draw,item,1.0)
+                elif kind=="ellipse":
+                    x,y,ew,eh=map(float,item["bounds"])
+                    draw.ellipse((x*self.scale,y*self.scale,(x+ew)*self.scale,(y+eh)*self.scale),
+                                 fill=item.get("fill"),outline=item.get("stroke"),width=max(1,round(float(item.get("stroke_width",1))*self.scale)))
+                elif kind=="rectangle":
+                    x,y,rw,rh=map(float,item["bounds"])
+                    draw.rectangle((x*self.scale,y*self.scale,(x+rw)*self.scale,(y+rh)*self.scale),
+                                   fill=item.get("fill"),outline=item.get("stroke"),width=max(1,round(float(item.get("stroke_width",1))*self.scale)))
                 else: raise ValueError(f"unsupported drawing element type: {kind}")
             if layer.opacity<1:
-                alpha=image.getchannel("A").point(lambda a:round(a*layer.opacity)); image.putalpha(alpha)
+                image.putalpha(image.getchannel("A").point(lambda a:round(a*layer.opacity)))
             if layer.blend_mode=="normal": composite=Image.alpha_composite(composite,image)
             else:
                 base=composite.convert("RGB"); top=image.convert("RGB")
-                blended=Image.blend(base,top,layer.opacity)
-                mask=image.getchannel("A"); composite=Image.composite(blended.convert("RGBA"),composite,mask)
+                if layer.blend_mode=="multiply": blended=ImageChops.multiply(base,top)
+                elif layer.blend_mode=="screen": blended=ImageChops.screen(base,top)
+                elif layer.blend_mode=="add": blended=ImageChops.add(base,top,scale=1,offset=0)
+                else: raise ValueError(f"unsupported blend mode: {layer.blend_mode}")
+                composite=Image.composite(blended.convert("RGBA"),composite,image.getchannel("A"))
         return composite
