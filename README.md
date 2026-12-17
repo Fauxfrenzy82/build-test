@@ -20,11 +20,12 @@ Softframe is a CPU-first 2D drawing and animation engine. This branch advances t
 - Portable `.sfpkg` packages store editable vector documents and raster tiles as separate compressed PNG assets.
 - Clipping layers and lock-aware layer editing operations.
 - Linear and radial gradient fills; geometric selections with add/subtract/intersect/xor, inversion and feathering.
+- SVG import for editable paths and common primitives (rectangles, circles, ellipses, lines, polygons and polylines), including common path commands and affine transforms.
 - Deterministic Pillow rendering; no GPU or paid inference service is required.
 
 ## Honest limitations still open
 
-The engine still needs a full user-facing drawing workspace and pointer interaction layer (zoom/pan, transform handles, colour picker and palette management), selection-aware vector editing, adjustment layers, text/glyph handling, SVG import, autosave/recovery and performance profiling on large canvases. Undo/redo is snapshot-based and should become command/delta based for large canvases. Brush texture engines, tilt/rotation-aware nibs and large-canvas stress tests remain open.
+The engine still needs a full user-facing drawing workspace and pointer interaction layer (zoom/pan, transform handles, colour picker and palette management), selection-aware vector editing, adjustment layers, text/glyph handling, autosave/recovery and performance profiling on large canvases. Undo/redo is snapshot-based and should become command/delta based for large canvases. Brush texture engines, tilt/rotation-aware nibs and large-canvas stress tests remain open.
 
 ## Existing animation and illustration
 
