@@ -80,3 +80,20 @@ def test_canvas_rejects_unbound_raster_layers():
     doc=DrawingDocument(32,32)
     raster=RasterTileLayer(32,32)
     with pytest.raises(ValueError): DrawingCanvas(doc,raster_layers=[raster])
+
+def test_raster_strokes_do_not_accumulate_opacity_within_one_stroke():
+    from softframe.drawing import RasterTileLayer, Brush
+    raster=RasterTileLayer(80,40)
+    raster.stroke([(5,20,1),(75,20,1)],Brush(size=12,color=(255,0,0,128)))
+    pixel=raster.render().getpixel((40,20))
+    assert 120<=pixel[3]<=136
+
+def test_raster_paint_respects_selection_mask():
+    from softframe.drawing import RasterTileLayer, Brush, SelectionMask
+    raster=RasterTileLayer(64,32)
+    selection=SelectionMask.rectangle(64,32,(20,0,20,32))
+    raster.stroke([(2,16,1),(60,16,1)],Brush(size=8,color=(0,255,0,255)),selection=selection)
+    image=raster.render()
+    assert image.getpixel((30,16))[3]>0
+    assert image.getpixel((5,16))[3]==0
+    assert image.getpixel((58,16))[3]==0
