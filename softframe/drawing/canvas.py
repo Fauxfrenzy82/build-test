@@ -24,9 +24,17 @@ def _round_tip_mask(diameter:int,hardness_q:int)->Image.Image:
     return mask
 
 class DrawingCanvas:
-    def __init__(self,document:DrawingDocument,scale:int=1):
+    def __init__(self,document:DrawingDocument,scale:int=1,raster_layers=()):
         if scale<1: raise ValueError("scale must be >= 1")
         self.document=document; self.scale=scale
+        self.raster_layers={}
+        known={layer.id for layer in document.layers}
+        for raster in raster_layers:
+            if not raster.drawing_layer_id or raster.drawing_layer_id not in known:
+                raise ValueError("each raster layer must reference an existing drawing layer")
+            if raster.drawing_layer_id in self.raster_layers: raise ValueError("only one raster tile layer may bind to each drawing layer")
+            if (raster.width,raster.height)!=(document.width,document.height): raise ValueError("raster and vector document dimensions differ")
+            self.raster_layers[raster.drawing_layer_id]=raster
     def _xy(self,p:Vec2)->tuple[float,float]: return (p.x*self.scale,p.y*self.scale)
     @staticmethod
     def _rgba(value): return tuple(value) if value is not None else None
@@ -94,7 +102,10 @@ class DrawingCanvas:
         clip_base_alpha=None
         for layer in self.document.layers:
             if not layer.visible or not layer.elements: continue
-            image=Image.new("RGBA",(w,h),(0,0,0,0)); draw=ImageDraw.Draw(image)
+            image=Image.new("RGBA",(w,h),(0,0,0,0))
+            raster=self.raster_layers.get(layer.id)
+            if raster is not None: image=Image.alpha_composite(image,raster.render(self.scale))
+            draw=ImageDraw.Draw(image)
             for item in layer.elements:
                 kind=item.get("type")
                 if kind=="path":
