@@ -101,9 +101,9 @@ class DrawingCanvas:
         composite=Image.new("RGBA",(w,h),background)
         clip_base_alpha=None
         for layer in self.document.layers:
-            if not layer.visible or not layer.elements: continue
-            image=Image.new("RGBA",(w,h),(0,0,0,0))
             raster=self.raster_layers.get(layer.id)
+            if not layer.visible or (not layer.elements and raster is None): continue
+            image=Image.new("RGBA",(w,h),(0,0,0,0))
             if raster is not None: image=Image.alpha_composite(image,raster.render(self.scale))
             draw=ImageDraw.Draw(image)
             for item in layer.elements:
