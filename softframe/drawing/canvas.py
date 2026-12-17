@@ -64,7 +64,6 @@ class DrawingCanvas:
         if not points: return
         brush=Brush(**item.get("brush",{}))
         mask=Image.new("L",image.size,0)
-        rgba=Image.new("RGBA",image.size,(255,255,255,255))
         # Draw the brush footprint into an alpha mask; use a dedicated mask image to
         # avoid the colour/alpha of the eraser brush affecting deletion strength.
         for p in points:
@@ -79,7 +78,7 @@ class DrawingCanvas:
             else:
                 patch=_round_tip_mask(diameter,round(brush.hardness*100))
                 if alpha<255: patch=patch.point(lambda v:round(v*alpha/255))
-            mask.paste(patch,(left,top),patch)
+            mask.paste(patch,(left,top))
         if len(samples)==1: dab(*samples[0])
         else:
             spacing=max(.25,brush.size*brush.spacing)
@@ -92,6 +91,7 @@ class DrawingCanvas:
     def render(self,background:tuple[int,int,int,int]=(0,0,0,0))->Image.Image:
         w,h=self.document.width*self.scale,self.document.height*self.scale
         composite=Image.new("RGBA",(w,h),background)
+        clip_base_alpha=None
         for layer in self.document.layers:
             if not layer.visible or not layer.elements: continue
             image=Image.new("RGBA",(w,h),(0,0,0,0)); draw=ImageDraw.Draw(image)
@@ -121,6 +121,9 @@ class DrawingCanvas:
                     ImageDraw.floodfill(image,(ix,iy),color,thresh=tolerance)
                 else: raise ValueError(f"unsupported drawing element type: {kind}")
             if layer.opacity<1: image.putalpha(image.getchannel("A").point(lambda a:round(a*layer.opacity)))
+            if getattr(layer,"clip_to_below",False):
+                if clip_base_alpha is None: image.putalpha(Image.new("L",image.size,0))
+                else: image.putalpha(ImageChops.multiply(image.getchannel("A"),clip_base_alpha))
             if layer.blend_mode=="normal": composite=Image.alpha_composite(composite,image)
             else:
                 # Blend RGB values, then composite with the source alpha so transparent
@@ -132,4 +135,5 @@ class DrawingCanvas:
                 else: raise ValueError(f"unsupported blend mode: {layer.blend_mode}")
                 blended_rgba=blended.convert("RGBA"); blended_rgba.putalpha(image.getchannel("A"))
                 composite=Image.alpha_composite(composite,blended_rgba)
+            if not getattr(layer,"clip_to_below",False): clip_base_alpha=image.getchannel("A").copy()
         return composite
