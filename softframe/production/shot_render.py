@@ -138,11 +138,12 @@ class ShotRenderer:
             rendered=self.render_shot(shot,Path(temporary)/"shot")
             result=export_video(Path(temporary)/"shot"/"frames",output,self.project.fps,
                                 audio_path,max_bytes,loop_audio)
-        manifest_path=Path(rendered["manifest"])
-        manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest=json.loads(Path(rendered["manifest"]).read_text(encoding="utf-8"))
         manifest.update({"video_exported":True,"audio_included":result["audio_included"],
                          "video_file":str(output),"video_bytes":result["bytes"],
                          "max_video_bytes":max_bytes})
+        manifest_path=Path(output).with_suffix(".manifest.json")
+        manifest_path.parent.mkdir(parents=True,exist_ok=True)
         manifest_path.write_text(json.dumps(manifest,indent=2),encoding="utf-8")
         result["manifest"]=str(manifest_path)
         return result
