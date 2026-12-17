@@ -55,3 +55,18 @@ def test_parent_bone_rotation_moves_child_pivot():
     assert abs(child.position.x-10)<1e-6
     assert abs(child.position.y-20)<1e-6
     assert abs(child.rotation-math.pi/2)<1e-6
+from softframe.character_render import CharacterRenderer
+
+def test_character_renderer_binds_drawing_layer_and_rig_pose():
+    doc=DrawingDocument(40,40)
+    layer=doc.layers[0]
+    layer.elements.append({"type":"rectangle","bounds":[10,10,10,5],"fill":[255,0,0,255]})
+    bone=Bone("root",Vec2(10,10),10)
+    part=CharacterPart("torso",layer.id,bone.id,pivot=Vec2(10,10))
+    model=CharacterModel("Hero",40,40,[bone],[part])
+    renderer=CharacterRenderer(doc,model)
+    still=renderer.render()
+    moved=renderer.render({bone.id:Pose(x=5)})
+    assert still.getpixel((12,12))[3]>0
+    assert moved.getpixel((17,12))[3]>0
+    assert moved.getpixel((12,12))[3]==0
