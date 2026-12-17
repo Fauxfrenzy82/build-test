@@ -65,10 +65,10 @@ class RasterTileLayer:
                 crop=patch.crop((x0-left,y0-top,x1-left,y1-top))
                 if erase:
                     mask=crop.getchannel("A")
-                    tile.putalpha(ImageChops.subtract(tile.getchannel("A"),Image.new("L",tile.size,0)))
                     full=Image.new("L",tile.size,0); full.paste(mask,(x0-ox,y0-oy))
-                    tile.putalpha(ImageChops.subtract(tile.getchannel("A"),full))
-                    if tile.getbbox() is None: self.tiles.pop((tx,ty),None)
+                    alpha=ImageChops.subtract(tile.getchannel("A"),full)
+                    tile.putalpha(alpha)
+                    if alpha.getbbox() is None: self.tiles.pop((tx,ty),None)
                 else: tile.alpha_composite(crop,(x0-ox,y0-oy))
     def stroke(self,points:list[tuple[float,float,float]],brush:Brush,erase:bool=False)->None:
         if not points: return
