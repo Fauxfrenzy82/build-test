@@ -11,6 +11,8 @@ class DrawingCanvas:
         if scale<1: raise ValueError("scale must be >= 1")
         self.document=document; self.scale=scale
     def _xy(self,p:Vec2)->tuple[float,float]: return (p.x*self.scale,p.y*self.scale)
+    @staticmethod
+    def _rgba(value): return tuple(value) if value is not None else None
     def _stroke(self,draw:ImageDraw.ImageDraw,item:dict,layer_opacity:float)->None:
         points=item.get("points",[])
         if len(points)<2: return
@@ -58,7 +60,7 @@ class DrawingCanvas:
                 elif kind=="ellipse":
                     x,y,ew,eh=map(float,item["bounds"])
                     draw.ellipse((x*self.scale,y*self.scale,(x+ew)*self.scale,(y+eh)*self.scale),
-                                 fill=item.get("fill"),outline=item.get("stroke"),width=max(1,round(float(item.get("stroke_width",1))*self.scale)))
+                                 fill=self._rgba(item.get("fill")),outline=self._rgba(item.get("stroke")),width=max(1,round(float(item.get("stroke_width",1))*self.scale)))
                 elif kind=="rectangle":
                     x,y,rw,rh=map(float,item["bounds"])
                     draw.rectangle((x*self.scale,y*self.scale,(x+rw)*self.scale,(y+rh)*self.scale),
