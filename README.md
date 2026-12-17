@@ -15,11 +15,16 @@ Softframe is a CPU-first 2D drawing and animation engine. This branch advances t
 - Bounded undo/redo history.
 - Named RGBA palettes and a tolerance-based flood-fill tool.
 - Line-art cleanup: Ramer–Douglas–Peucker path/stroke simplification, closed-contour preservation and configurable accidental micro-stroke removal.
+- Pressure response curves, minimum nib size, pressure-controlled opacity, stable per-stroke alpha and optional stylus stabilization.
+- Sparse 256px tiled RGBA raster layers; only touched tiles are allocated, and paint/erase operations can be constrained by a selection.
+- Portable `.sfpkg` packages store editable vector documents and raster tiles as separate compressed PNG assets.
+- Clipping layers and lock-aware layer editing operations.
+- Linear and radial gradient fills; geometric selections with add/subtract/intersect/xor, inversion and feathering.
 - Deterministic Pillow rendering; no GPU or paid inference service is required.
 
 ## Honest limitations still open
 
-The engine still needs a user-facing drawing workspace and pointer interaction layer (zoom/pan, selection/marquee, transform handles, colour picker and palette management), flood fill, raster tile storage, clipping masks, adjustment layers, text/glyph handling, SVG import, autosave/recovery and performance profiling on large canvases. Lock metadata exists but edit operations must enforce it. Undo/redo is snapshot-based and should become command/delta based for large canvases. Brush stamping is CPU-oriented and needs profiling and further anti-aliasing/texture work before high-resolution production use.
+The engine still needs a full user-facing drawing workspace and pointer interaction layer (zoom/pan, transform handles, colour picker and palette management), selection-aware vector editing, adjustment layers, text/glyph handling, SVG import, autosave/recovery and performance profiling on large canvases. Undo/redo is snapshot-based and should become command/delta based for large canvases. Brush texture engines, tilt/rotation-aware nibs and large-canvas stress tests remain open.
 
 ## Existing animation and illustration
 
@@ -29,7 +34,7 @@ The engine still needs a user-facing drawing workspace and pointer interaction l
 
 The poster renderer and animated scene are not yet backed by a shared character model or common editable drawing document. Character construction, anatomy/pose assets, rigging, timeline, storyboards, scene management, audio/lip-sync and production integration remain subsequent stages.
 
-## Install and run
+## Five-second drawing quality gate\n\nRender a five-second, 24-FPS animated illustration using the drawing engine:\n\n    python -m softframe.demos.drawing_quality --output renders/drawing-quality --duration 5 --fps 24\n\nThe command writes 120 PNG frames, a manifest and an MP4 after FFmpeg/FFprobe validation. GitHub Actions runs this quality gate on every tested pull request and main-branch push, then uploads the video and source frames as a 14-day artifact.\n\n## Install and run
 
     python -m pip install -e '.[test]'
     pytest -q
