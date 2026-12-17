@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from math import isfinite
 from .geometry import Vec2, clamp
 from .character import Bone, CharacterModel
+from .drawing.document import DrawingDocument, DrawingLayer
+from .drawing.paths import Path as DrawingPath
 from .animation.timeline import Pose
 
 
@@ -124,3 +126,50 @@ def build_humanoid_skeleton(name: str, width: int, height: int,
         bone=Bone(bone_name, pivot, length, ids.get(parent))
         bones.append(bone); ids[bone_name]=bone.id
     return CharacterModel(name, width, height, bones=bones)
+
+
+def create_figure_guide_document(width: int, height: int,
+                                 profile: AnatomyProfile | None = None,
+                                 head_height: float | None = None,
+                                 origin: Vec2 | None = None) -> DrawingDocument:
+    """Create an editable vector construction sheet from an anatomy profile."""
+    if width < 1 or height < 1:
+        raise ValueError("canvas dimensions must be positive")
+    profile=profile or AnatomyProfile()
+    head_height=float(head_height if head_height is not None else height/profile.total_height_heads)
+    origin=origin or Vec2(width/2,max(0.0,(height-profile.total_height_heads*head_height)/2))
+    points=profile.landmarks(origin,head_height)
+    unit=head_height/profile.head_units
+    guide=DrawingLayer("Proportion construction",elements=[])
+    accent=DrawingLayer("Joint landmarks",opacity=.9,elements=[])
+    def line(start: Vec2,end: Vec2,color=(80,125,160,210),stroke=1.25):
+        path=DrawingPath(stroke=color,stroke_width=stroke).move_to(start.x,start.y).line_to(end.x,end.y)
+        guide.elements.append(path.to_dict())
+    def ellipse(cx,cy,ew,eh,color=(100,145,175,70),outline=(70,110,145,210)):
+        guide.elements.append({"type":"ellipse","bounds":[cx-ew/2,cy-eh/2,ew,eh],
+                               "fill":list(color),"stroke":list(outline),"stroke_width":1.2})
+    head=points["head_center"]
+    ellipse(head.x,head.y,unit*.78,head_height*.96,(220,185,150,65))
+    rib_y=points["sternum"].y
+    ellipse(width/2,rib_y,profile.shoulder_width_heads*unit*.82,
+            profile.torso_heads*unit*.68,(135,175,195,65))
+    pelvis=points["pelvis_center"]
+    ellipse(pelvis.x,pelvis.y,profile.pelvis_width_heads*unit,
+            unit*.58,(170,155,195,65))
+    for start,end in [
+        (points["head_center"],points["neck"]),
+        (points["neck"],points["sternum"]),
+        (points["sternum"],points["pelvis_center"]),
+        (points["left_shoulder"],points["right_shoulder"]),
+        (points["left_shoulder"],points["left_shoulder"]+Vec2(-.95*unit,1.65*unit)),
+        (points["right_shoulder"],points["right_shoulder"]+Vec2(.95*unit,1.65*unit)),
+        (points["left_hip"],points["left_ankle"]),
+        (points["right_hip"],points["right_ankle"]),
+    ]: line(start,end)
+    for key in ("head_center","neck","sternum","pelvis_center","left_shoulder",
+                "right_shoulder","left_hip","right_hip","left_ankle","right_ankle"):
+        point=points[key]; radius=max(2.0,unit*.055)
+        accent.elements.append({"type":"ellipse","bounds":[point.x-radius,point.y-radius,
+            radius*2,radius*2],"fill":[230,115,95,210],"stroke":[255,245,230,230],"stroke_width":.8})
+    return DrawingDocument(width,height,name="Figure construction guide",
+                           layers=[guide,accent])
