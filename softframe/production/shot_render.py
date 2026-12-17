@@ -17,7 +17,7 @@ class ShotRenderer:
                  character_timelines: dict[str, Timeline] | None = None,
                  drawings: dict[str, object] | None = None,
                  exposure_sheets: dict[str, ExposureSheet] | None = None,
-                 backgrounds: dict[str, Image.Image] | None = None,
+                 backgrounds: dict[str, Image.Image | list[dict]] | None = None,
                  placements: dict[str, tuple[int,int]] | None = None):
         project.validate()
         self.project=project
@@ -40,11 +40,32 @@ class ShotRenderer:
         if not shot.background_path:
             return Image.new("RGBA",size,(0,0,0,0))
         if shot.background_path in self.backgrounds:
-            source=self.backgrounds[shot.background_path].convert("RGBA")
+            source=self.backgrounds[shot.background_path]
         else:
             path=Path(shot.background_path)
             if not path.is_file(): raise FileNotFoundError(f"background not found: {path}")
             with Image.open(path) as opened: source=opened.convert("RGBA")
+        if isinstance(source,(list,tuple)):
+            # Explicit back-to-front planes. Each plane can be independently scaled,
+            # positioned and opacity-adjusted before the shot camera is applied.
+            composite=Image.new("RGBA",size,(0,0,0,0))
+            for plane in source:
+                if not isinstance(plane,dict) or not isinstance(plane.get("image"),Image.Image):
+                    raise ValueError("background planes require an image entry")
+                image=plane["image"].convert("RGBA")
+                factor=float(plane.get("scale",1.0)); opacity=float(plane.get("opacity",1.0))
+                if factor<=0 or not 0<=opacity<=1:
+                    raise ValueError("background plane scale and opacity are out of range")
+                if factor!=1:
+                    image=image.resize((max(1,round(image.width*factor)),
+                                        max(1,round(image.height*factor))),Image.Resampling.LANCZOS)
+                if opacity<1:
+                    image.putalpha(image.getchannel("A").point(lambda a:round(a*opacity)))
+                x=int(plane.get("x",(size[0]-image.width)//2))
+                y=int(plane.get("y",(size[1]-image.height)//2))
+                composite.alpha_composite(image,(x,y))
+            return composite
+        source=source.convert("RGBA")
         # Cover-fit preserves aspect ratio; crop is centered before camera motion.
         scale=max(size[0]/source.width,size[1]/source.height)
         fitted=source.resize((round(source.width*scale),round(source.height*scale)),Image.Resampling.LANCZOS)
