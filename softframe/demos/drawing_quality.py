@@ -4,6 +4,7 @@ import argparse, json, math, shutil, subprocess
 from pathlib import Path as FilePath
 from ..drawing import DrawingDocument, DrawingCanvas, Path, Brush, StrokeBuilder
 from ..geometry import Vec2
+from PIL import Image, ImageOps
 
 W,H=640,360
 
@@ -92,8 +93,16 @@ def render_quality_gate(output:str|FilePath,fps:int=24,duration:float=5.0,make_v
     for i in range(count):
         image=DrawingCanvas(build_demo_document(i,fps),scale=1).render((8,11,25,255))
         image.save(frames/f"frame_{i:06d}.png",format="PNG",optimize=True)
+    sample_indices=sorted(set([0,count//4,count//2,(3*count)//4,count-1]))
+    contact=Image.new("RGB",(960,360),(9,12,24))
+    for slot,index in enumerate(sample_indices):
+        with Image.open(frames/f"frame_{index:06d}.png") as source:
+            thumb=ImageOps.contain(source.convert("RGB"),(320,180))
+            contact.paste(thumb,((slot%3)*320,(slot//3)*180))
+    preview=output/"preview-contact-sheet.jpg"; contact.save(preview,quality=90,optimize=True)
     manifest={"engine":"Softframe","quality_gate":"drawing-engine","fps":fps,"duration_seconds":duration,
-              "frame_count":count,"width":W,"height":H,"renderer":"DrawingCanvas","gpu_required":False}
+              "frame_count":count,"width":W,"height":H,"renderer":"DrawingCanvas","gpu_required":False,
+              "preview":str(preview)}
     (output/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     video=None
     if make_video:
