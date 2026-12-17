@@ -29,4 +29,4 @@ def test_stroke_builder_stabilization_reduces_pointer_noise():
     stable=StrokeBuilder(Brush(size=3),stabilization=.8)
     for point in [(0,0),(10,8),(20,-8),(30,8),(40,0)]:
         raw.add(*point); stable.add(*point)
-    assert abs(stable.points[-1].y)<abs(raw.points[-1].y)
+    assert max(abs(p.y) for p in stable.points)<max(abs(p.y) for p in raw.points)
