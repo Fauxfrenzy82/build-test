@@ -94,10 +94,7 @@ class ShotRenderer:
                 sprite=renderer.render(poses)
                 x,y=self.placements.get(character_id,((self.project.width-sprite.width)//2,
                                                        (self.project.height-sprite.height)//2))
-                if sprite.size != (self.project.width,self.project.height):
-                    canvas.alpha_composite(sprite,(int(x),int(y)))
-                else:
-                    canvas=Image.alpha_composite(canvas,sprite)
+                canvas.alpha_composite(sprite,(int(x),int(y)))
             camera=camera_track.sample(local_frame,default_camera)
             final=camera.apply(canvas,(self.project.width,self.project.height))
             final.save(frames_dir/f"frame_{local_frame:06d}.png",format="PNG")
