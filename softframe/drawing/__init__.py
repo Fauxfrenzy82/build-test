@@ -5,4 +5,6 @@ from .brush import Brush
 from .canvas import DrawingCanvas
 from .history import DocumentHistory
 from .strokes import StrokeBuilder, StrokePoint
-__all__=["DrawingDocument","DrawingLayer","Path","PathCommand","Brush","DrawingCanvas","DocumentHistory","StrokeBuilder","StrokePoint"]
+from .svg import to_svg, export_svg
+from .transforms import Affine2D, transform_path
+__all__=["DrawingDocument","DrawingLayer","Path","PathCommand","Brush","DrawingCanvas","DocumentHistory","StrokeBuilder","StrokePoint","to_svg","export_svg","Affine2D","transform_path"]
