@@ -13,6 +13,7 @@ Softframe is a CPU-first 2D drawing and animation engine. This branch advances t
 - Layer compositing: normal, multiply, screen and additive modes.
 - Affine path transforms and SVG export for vector artwork.
 - Bounded undo/redo history.
+- Named RGBA palettes and a tolerance-based flood-fill tool.
 - Deterministic Pillow rendering; no GPU or paid inference service is required.
 
 ## Honest limitations still open
@@ -35,3 +36,16 @@ The poster renderer and animated scene are not yet backed by a shared character 
     python -m softframe.poster renders/softframe-poster.png
 
 FFmpeg and FFprobe are required only for MP4 export. Python 3.10+ and Pillow 10+ are required.
+
+
+## Character, animation and production foundations (character-production-core branch)
+
+- Character assets define a hierarchy of named bones, parent links, rest pivots, reusable drawing-layer parts and per-part pivots.
+- Rig evaluation resolves local keyframe poses into hierarchical world-space bone transforms.
+- CharacterRenderer binds the drawing document to the rig and renders independently layered parts through the computed transforms.
+- Animation timelines support per-target keyframes, linear/smooth/hold interpolation, shortest-arc angle interpolation, frame sampling and JSON serialization.
+- Exposure sheets map frame ranges to hand-authored drawing cels; gaps remain blank and held cels are reused without synthesizing drawings.
+- Timeline-driven character rendering exports numbered PNG sequences and manifests.
+- Production project data structures define output settings, scenes, shot ranges, character references, camera metadata and storyboard panels.
+
+These are data/rendering foundations. They do not yet provide a graphical rig editor, inverse kinematics, mesh/warp deformation, automatic in-between drawing, exposure-sheet UI, audio playback or full scene compositor.
