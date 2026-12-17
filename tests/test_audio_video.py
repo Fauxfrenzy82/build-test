@@ -34,3 +34,27 @@ def test_frame_sequence_rejects_gaps(tmp_path):
     (tmp_path / "frame_000002.png").write_bytes(b"x")
     with pytest.raises(ValueError, match="gap"):
         _frame_sequence(tmp_path)
+
+
+def test_shot_video_keeps_export_manifest_after_temporary_frames_are_removed(tmp_path, monkeypatch):
+    import json
+    from pathlib import Path
+    import softframe.production.shot_render as shot_render_module
+    from softframe.production import ProductionProject, Scene, Shot, ShotRenderer
+
+    def fake_export(frames_dir, output, fps, audio_path=None, max_bytes=None, loop_audio=False):
+        assert len(list(Path(frames_dir).glob("frame_*.png"))) == 2
+        return {"video": str(output), "bytes": 321, "audio_included": True}
+
+    monkeypatch.setattr(shot_render_module, "export_video", fake_export)
+    shot = Shot("test-shot", 0, 2, [])
+    project = ProductionProject("Test", 24, 16, 16, [Scene("Scene", [shot])], [])
+    renderer = ShotRenderer(project)
+    result = renderer.render_shot_video(
+        shot, tmp_path / "shot.mp4", audio_path="score.wav", max_bytes=1_000_000
+    )
+    manifest_path = Path(result["manifest"])
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["video_exported"] is True
+    assert manifest["audio_included"] is True
+    assert manifest["video_bytes"] == 321
