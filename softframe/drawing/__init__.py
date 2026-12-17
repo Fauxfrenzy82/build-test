@@ -7,4 +7,5 @@ from .history import DocumentHistory
 from .strokes import StrokeBuilder, StrokePoint
 from .svg import to_svg, export_svg
 from .transforms import Affine2D, transform_path
-__all__=["DrawingDocument","DrawingLayer","Path","PathCommand","Brush","DrawingCanvas","DocumentHistory","StrokeBuilder","StrokePoint","to_svg","export_svg","Affine2D","transform_path"]
+from .palette import Palette, Swatch
+__all__=["DrawingDocument","DrawingLayer","Path","PathCommand","Brush","DrawingCanvas","DocumentHistory","StrokeBuilder","StrokePoint","to_svg","export_svg","Affine2D","transform_path","Palette","Swatch"]
