@@ -64,7 +64,9 @@ class RasterTileLayer:
                 dab=patch.crop((x0-left,y0-top,x1-left,y1-top))
                 existing=current.crop((x0-ox,y0-oy,x1-ox,y1-oy))
                 current.paste(ImageChops.lighter(existing,dab),(x0-ox,y0-oy))
-    def stroke(self,points:list[tuple[float,float,float]],brush:Brush,erase:bool=False)->None:
+    def stroke(self,points:list[tuple[float,float,float]],brush:Brush,erase:bool=False,selection=None)->None:
+        if selection is not None and (selection.width,selection.height)!=(self.width,self.height):
+            raise ValueError("selection and raster layer dimensions must match")
         if not points: return
         samples=[(float(x),float(y),max(0,min(1,float(p)))) for x,y,p in points]
         masks={}
@@ -78,6 +80,10 @@ class RasterTileLayer:
                     t=i/steps
                     self._dab(x1+(x2-x1)*t,y1+(y2-y1)*t,p1+(p2-p1)*t,brush,masks,erase)
         for key,mask in masks.items():
+            if selection is not None:
+                ox=key[0]*self.tile_size; oy=key[1]*self.tile_size
+                selected=selection.mask.crop((ox,oy,ox+self.tile_size,oy+self.tile_size))
+                mask=ImageChops.multiply(mask,selected)
             tile=self._tile(*key,create=not erase)
             if tile is None: continue
             if erase:
