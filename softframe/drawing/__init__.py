@@ -9,4 +9,5 @@ from .svg import to_svg, export_svg
 from .transforms import Affine2D, transform_path
 from .palette import Palette, Swatch
 from .cleanup import cleanup_path, cleanup_document, simplify_indices
-__all__=["DrawingDocument","DrawingLayer","Path","PathCommand","Brush","DrawingCanvas","DocumentHistory","StrokeBuilder","StrokePoint","to_svg","export_svg","Affine2D","transform_path","Palette","Swatch","cleanup_path","cleanup_document","simplify_indices"]
+from .tiles import RasterTileLayer, DrawingPackage
+__all__=["DrawingDocument","DrawingLayer","Path","PathCommand","Brush","DrawingCanvas","DocumentHistory","StrokeBuilder","StrokePoint","to_svg","export_svg","Affine2D","transform_path","Palette","Swatch","cleanup_path","cleanup_document","simplify_indices","RasterTileLayer","DrawingPackage"]
