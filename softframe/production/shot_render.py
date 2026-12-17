@@ -168,3 +168,13 @@ class ShotRenderer:
         manifest_path.write_text(json.dumps(manifest,indent=2),encoding="utf-8")
         result["manifest"]=str(manifest_path)
         return result
+
+
+    def render_project(self, output: str | Path) -> list[dict]:
+        """Render every project shot to PNG frames without encoding a video."""
+        root=Path(output); root.mkdir(parents=True,exist_ok=True); results=[]
+        for scene_index,scene in enumerate(self.project.scenes):
+            for shot_index,shot in enumerate(scene.shots):
+                target=root/f"scene_{scene_index:03d}_shot_{shot_index:03d}"
+                results.append(self.render_shot(shot,target))
+        return results
