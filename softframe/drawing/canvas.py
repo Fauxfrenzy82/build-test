@@ -79,7 +79,7 @@ class DrawingCanvas:
                     if len(pts)>=2:
                         if path.fill is not None and len(pts)>=3: draw.polygon(pts,fill=path.fill)
                         if path.stroke is not None: draw.line(pts,fill=path.stroke,width=max(1,round(path.stroke_width*self.scale)),joint="curve")
-                elif kind=="stroke": self._stroke(image,item,layer.opacity)
+                elif kind=="stroke": self._stroke(image,item,1.0)
                 elif kind=="erase": self._erase(image,item); draw=ImageDraw.Draw(image)
                 elif kind=="ellipse":
                     x,y,ew,eh=map(float,item["bounds"])
