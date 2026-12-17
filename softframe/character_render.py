@@ -25,8 +25,8 @@ class CharacterRenderer:
         tx=(pose.position.x+c*dx-s*dy)*self.scale
         ty=(pose.position.y+s*dx+c*dy)*self.scale
         a=c/sx; b=s/sx; cc=-s/sy; d=c/sy
-        e=px-a*tx-cc*ty; f=py-b*tx-d*ty
-        return image.transform(image.size,Image.Transform.AFFINE,(a,b,cc,d,e,f),
+        e=px-a*tx-b*ty; f=py-cc*tx-d*ty
+        return image.transform(image.size,Image.Transform.AFFINE,(a,b,e,cc,d,f),
                                resample=Image.Resampling.BICUBIC)
     def render(self,poses:dict[str,Pose]|None=None,background=(0,0,0,0))->Image.Image:
         transforms=self.character.evaluate_bones(poses)
