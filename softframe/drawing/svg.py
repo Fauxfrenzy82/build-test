@@ -43,10 +43,11 @@ def export_svg(document:DrawingDocument,path:str|FilePath)->None:
 import re
 import xml.etree.ElementTree as ET
 from .transforms import Affine2D, transform_path
+from ..geometry import Vec2
 
-_NUMBER=r"[-+]?(?:\\d*\\.)?\\d+(?:[eE][-+]?\\d+)?"
+_NUMBER=r"[-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?"
 _TOKEN=re.compile(r"[A-Za-z]|"+_NUMBER)
-_LENGTH=re.compile(r"^\\s*("+_NUMBER+r")")
+_LENGTH=re.compile(r"^\s*("+_NUMBER+r")")
 
 def _svg_length(value,default):
     if value is None: return default
@@ -65,7 +66,7 @@ def _svg_color(value,opacity=1.0):
         elif len(raw)==6: rgb=tuple(int(raw[i:i+2],16) for i in (0,2,4))
         else: raise ValueError(f"unsupported SVG color: {value}")
     else:
-        match=re.match(r"rgb\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\)",value)
+        match=re.match(r"rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)",value)
         if not match: raise ValueError(f"unsupported SVG color: {value}")
         rgb=tuple(max(0,min(255,int(match.group(i)))) for i in (1,2,3))
     return (*rgb,max(0,min(255,round(255*opacity))))
@@ -88,14 +89,14 @@ def _svg_style(element,parent):
 def _svg_transform(value):
     if not value: return Affine2D()
     result=Affine2D()
-    for name,args in re.findall(r"([A-Za-z]+)\\s*\\(([^)]*)\\)",value):
+    for name,args in re.findall(r"([A-Za-z]+)\s*\(([^)]*)\)",value):
         nums=[float(x) for x in re.findall(_NUMBER,args)]
         if name=="matrix" and len(nums)==6: matrix=Affine2D(*nums)
         elif name=="translate" and len(nums) in (1,2): matrix=Affine2D.translation(nums[0],nums[1] if len(nums)>1 else 0)
         elif name=="scale" and len(nums) in (1,2): matrix=Affine2D.scale(nums[0],nums[1] if len(nums)>1 else None)
         elif name=="rotate" and len(nums) in (1,3):
             from math import radians
-            origin=__import__("softframe.geometry",fromlist=["Vec2"]).Vec2(nums[1],nums[2]) if len(nums)==3 else __import__("softframe.geometry",fromlist=["Vec2"]).Vec2()
+            origin=Vec2(nums[1],nums[2]) if len(nums)==3 else Vec2()
             matrix=Affine2D.rotation(radians(nums[0]),origin)
         else: raise ValueError(f"unsupported SVG transform: {name}")
         result=matrix.then(result)
