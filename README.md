@@ -14,6 +14,7 @@ Softframe is a CPU-first 2D drawing and animation engine. This branch advances t
 - Affine path transforms and SVG export for vector artwork.
 - Bounded undo/redo history.
 - Named RGBA palettes and a tolerance-based flood-fill tool.
+- Line-art cleanup: Ramer–Douglas–Peucker path/stroke simplification, closed-contour preservation and configurable accidental micro-stroke removal.
 - Deterministic Pillow rendering; no GPU or paid inference service is required.
 
 ## Honest limitations still open
