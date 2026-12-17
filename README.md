@@ -68,6 +68,8 @@ GitHub Actions runs unit tests only. It does not install FFmpeg, render a video,
 - `AnatomyProfile` supplies adjustable head-unit proportion landmarks for stylized figure construction.
 - `build_humanoid_skeleton` creates a proportion-driven editable starter hierarchy.
 - `PoseConstraintSet` applies per-joint rotation, scale, translation and opacity limits without mutating authored keyframes.
+- `solve_two_bone_ik` analytically solves elbow/knee chains, reports unreachable targets and supports either bend direction.
+- `create_figure_guide_document` creates editable vector construction layers from the same proportion profile.
 - Existing bone hierarchies bind separated drawing layers to character parts; keyframe tracks animate those rigs deterministically.
 
 These are construction and posing controls, not automatic anatomy recognition or a substitute for authored character art.
@@ -75,7 +77,8 @@ These are construction and posing controls, not automatic anatomy recognition or
 ## Integrated shot production
 
 - `CameraTransform` supports pan, zoom and rotation; `CameraTrack` interpolates camera moves with linear, smooth or hold timing.
-- `ShotRenderer` composes a shot in explicit order: background → authored cel tracks → rigged characters → camera.
+- `ShotRenderer` composes a shot in explicit order: multi-plane background → authored cel tracks → rigged characters → camera.
+- Background planes support independent scale, position and opacity, then move together under the shot camera.
 - It renders each shot to finished PNG frames and writes a provenance manifest. It never exports video.
 - `ProductionProject` validates scene/shot/character references; shot rendering rejects missing character renderers, drawings, and incompatible FPS/canvas dimensions.
 
@@ -83,7 +86,7 @@ A minimal CPU-only shot can be assembled from `ProductionProject`, `CharacterRen
 
 ## Remaining studio work
 
-Softframe now has a connected deterministic path from proportion guides and editable drawing layers through character rigs, authored cels, camera-aware shot composition and finished frame sequences. It is still not a full commercial animation studio: a polished interactive drawing/rigging workspace, IK solvers, mesh/puppet deformation, audio and lip-sync, scene transitions, render caching, autosave/recovery and large-canvas profiling remain separate development areas. No generated in-betweens are claimed; timing is interpolated only for authored rig/camera transforms, while cel artwork holds exactly as exposed.
+Softframe now has a connected deterministic path from proportion guides and editable drawing layers through character rigs, authored cels, camera-aware shot composition and finished frame sequences. It is still not a full commercial animation studio: a polished interactive drawing/rigging workspace, mesh/puppet deformation, audio and lip-sync, scene transitions, render caching, autosave/recovery and large-canvas profiling remain separate development areas. No generated in-betweens are claimed; timing is interpolated only for authored rig/camera transforms, while cel artwork holds exactly as exposed.
 
 ## Install and test
 
