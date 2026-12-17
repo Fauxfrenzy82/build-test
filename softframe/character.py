@@ -3,7 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json, uuid
 from pathlib import Path
+from math import cos, sin
 from .geometry import Vec2
+from .animation.timeline import Pose
 
 @dataclass
 class Bone:
@@ -24,6 +26,14 @@ class CharacterPart:
     z_index:int=0
     pivot:Vec2=Vec2()
     id:str=field(default_factory=lambda:uuid.uuid4().hex)
+
+@dataclass(frozen=True)
+class BoneTransform:
+    position:Vec2
+    rotation:float=0.0
+    scale_x:float=1.0
+    scale_y:float=1.0
+    opacity:float=1.0
 
 @dataclass
 class CharacterModel:
@@ -53,6 +63,30 @@ class CharacterModel:
         for part in self.parts:
             if part.bone_id and part.bone_id not in bone_ids: raise ValueError(f"unknown bone on part {part.name}")
             if layer_ids is not None and part.layer_id not in layer_ids: raise ValueError(f"unknown drawing layer on part {part.name}")
+    def evaluate_bones(self,poses:dict[str,Pose]|None=None)->dict[str,BoneTransform]:
+        """Resolve local bone poses into world-space transforms in parent-first order."""
+        self.validate(); poses=poses or {}; by_id={b.id:b for b in self.bones}; resolved={}
+        def resolve(bone_id):
+            if bone_id in resolved: return resolved[bone_id]
+            bone=by_id[bone_id]; pose=poses.get(bone_id,Pose())
+            if bone.parent_id:
+                parent=by_id[bone.parent_id]; world_parent=resolve(parent.id)
+                dx=(bone.pivot.x-parent.pivot.x)*world_parent.scale_x
+                dy=(bone.pivot.y-parent.pivot.y)*world_parent.scale_y
+                c=cos(world_parent.rotation); s=sin(world_parent.rotation)
+                position=Vec2(world_parent.position.x+c*dx-s*dy,
+                              world_parent.position.y+s*dx+c*dy)
+                rotation=world_parent.rotation+bone.rest_rotation+pose.rotation
+                sx=world_parent.scale_x*pose.scale_x; sy=world_parent.scale_y*pose.scale_y
+                opacity=world_parent.opacity*pose.opacity
+            else:
+                position=Vec2(bone.pivot.x+pose.x,bone.pivot.y+pose.y)
+                rotation=bone.rest_rotation+pose.rotation
+                sx=pose.scale_x; sy=pose.scale_y; opacity=pose.opacity
+            result=BoneTransform(position,rotation,sx,sy,max(0.0,min(1.0,opacity)))
+            resolved[bone_id]=result; return result
+        for bone in self.bones: resolve(bone.id)
+        return resolved
     def to_dict(self)->dict:
         return {"format":"softframe-character","version":1,"id":self.id,"name":self.name,
                 "width":self.width,"height":self.height,"drawing_document_id":self.drawing_document_id,
