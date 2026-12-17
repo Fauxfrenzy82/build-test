@@ -44,3 +44,14 @@ def test_production_project_scene_shots_and_storyboard(tmp_path):
     assert clone.scenes[0].shots[0].duration_frames==48
     clone.scenes[0].shots[0].character_ids=["unknown"]
     with pytest.raises(ValueError): clone.validate()
+
+
+def test_parent_bone_rotation_moves_child_pivot():
+    root=Bone("torso",Vec2(10,10),20)
+    arm=Bone("arm",Vec2(20,10),15,parent_id=root.id)
+    model=CharacterModel("rig",40,40,[root,arm])
+    pose=model.evaluate_bones({root.id:Pose(rotation=math.pi/2)})
+    child=pose[arm.id]
+    assert abs(child.position.x-10)<1e-6
+    assert abs(child.position.y-20)<1e-6
+    assert abs(child.rotation-math.pi/2)<1e-6
