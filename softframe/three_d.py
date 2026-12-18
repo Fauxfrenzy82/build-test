@@ -245,7 +245,7 @@ class SoftwareRenderer3D:
 
     @staticmethod
     def _shade(material: Material3D, normal: Vec3, light: Vec3):
-        intensity = max(0.12, normal.normalized().dot(light)*0.82+0.22)
+        intensity = max(0.12, abs(normal.normalized().dot(light))*0.82+0.22)
         band = round(intensity*(material.shade_steps-1))/(material.shade_steps-1)
         return tuple(max(0,min(255,round(c*band))) for c in material.color)
 
@@ -286,7 +286,21 @@ class SoftwareRenderer3D:
         character.validate()
         transforms=character.rig.world_transforms(poses)
         image=Image.new("RGBA",(self.width,self.height),self.background+(255,))
+        # A restrained sky gradient and a perspective ground plane make the
+        # character inhabit a scene instead of floating on a flat color.
+        draw=ImageDraw.Draw(image)
+        for y in range(self.height):
+            t=y/max(1,self.height-1)
+            color=tuple(round(self.background[i]*(1-t)+(self.background[i]*0.58+18)*t) for i in range(3))
+            draw.line((0,y,self.width,y),fill=color+(255,))
         depth=[float("inf")]*(self.width*self.height)
+        floor=Material3D("ground",(66,76,91),3)
+        floor_points=[Vec3(-30,-0.30,-18),Vec3(30,-0.30,-18),
+                      Vec3(30,-0.30,5),Vec3(-30,-0.30,5)]
+        floor_projected=[self.camera.project(v,self.width,self.height) for v in floor_points]
+        if all(p is not None for p in floor_projected):
+            self._triangle(image,depth,[floor_projected[0],floor_projected[1],floor_projected[2]],floor)
+            self._triangle(image,depth,[floor_projected[0],floor_projected[2],floor_projected[3]],floor)
         for part in character.parts:
             bone_pos,bone_rot=transforms[part.bone]
             world=[root+bone_pos+rotate3(v,bone_rot) for v in part.vertices]
