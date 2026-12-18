@@ -20,6 +20,44 @@ Softframe is a CPU-first 2D illustration and anime-frame production engine. Its 
 - Held cels reuse the exact same artwork. No fake in-betweens are invented.
 - A manifest records frame count, dimensions, FPS, track order and source drawing IDs.
 
+## CPU 3D character animation
+
+Softframe now includes a deterministic 3D software-rendering layer alongside its
+existing 2D drawing pipeline. It provides a perspective camera, hierarchical 3D
+rig, procedural triangle meshes, per-pixel depth testing, directional toon
+shading, an original anime-styled humanoid character and an authored walk cycle.
+It uses the Python standard library and Pillow only: no GPU, PyTorch, diffusion
+model, paid inference service or AI-generated in-betweens.
+
+The character motion is authored at 12 FPS and each motion frame is exposed for
+two output frames at 24 FPS. This preserves the project's deterministic exposure
+approach while providing standard 24 FPS MP4 output.
+
+Render a 5-second 3D walking character with a generated soundtrack:
+
+```bash
+python examples/render_3d_walk.py --output renders/3d-warrior-walk --duration 5
+```
+
+Python API:
+
+```python
+from softframe.three_d import SoftwareRenderer3D, create_anime_warrior
+
+hero = create_anime_warrior("Kairo")
+renderer = SoftwareRenderer3D(640, 360)
+still = renderer.render(hero)
+sequence = renderer.render_sequence(
+    hero, "renders/walk", duration=5, motion_fps=12, output_fps=24
+)
+```
+
+The initial 3D section is a deterministic low-poly/toon foundation: mesh
+construction, hierarchical transforms, perspective projection, depth-buffered
+rasterization and procedural gait. It is not a claim of production-grade
+sculpted anatomy, cloth simulation, facial acting, hand-authored hair dynamics
+or a complete 3D modelling workstation.
+
 ## Audio-capable video export
 
 FFmpeg and FFprobe are required for MP4 output. PNG rendering remains available without them.
