@@ -104,3 +104,31 @@ def test_character_renderer_quality_path_supersamples_and_returns_native_size():
     assert image.size == (48,48)
     assert image.mode == "RGBA"
     assert any(0 < a < 255 for a in image.getchannel("A").getdata())
+
+
+def test_weighted_mesh_skinning_deforms_character_part_with_bone_pose():
+    from softframe.character_render import CharacterRenderer, DeformableMesh
+    doc = DrawingDocument(40,40)
+    layer = doc.layers[0]
+    layer.elements.append({"type":"rectangle","bounds":[10,10,10,10],"fill":[255,0,0,255]})
+    root = Bone("root",Vec2(0,0),40)
+    part = CharacterPart("body",layer.id,root.id)
+    model = CharacterModel("skinned",40,40,[root],[part])
+    mesh = DeformableMesh(
+        [Vec2(0,0),Vec2(40,0),Vec2(40,40),Vec2(0,40)],
+        [(0,1,2),(0,2,3)],
+        [{root.id:1.0} for _ in range(4)])
+    renderer = CharacterRenderer(doc,model,meshes={part.id:mesh})
+    moved = renderer.render({root.id:Pose(x=6)})
+    assert moved.getpixel((11,15))[3] == 0
+    assert moved.getpixel((17,15))[3] > 0
+
+
+def test_weighted_mesh_rejects_invalid_weights():
+    from softframe.character_render import DeformableMesh
+    root = Bone("root",Vec2(0,0),10)
+    model = CharacterModel("bad mesh",20,20,[root],[])
+    mesh = DeformableMesh([Vec2(0,0),Vec2(10,0),Vec2(0,10)],
+                          [(0,1,2)],[{root.id:0.5},{root.id:1.0},{root.id:1.0}])
+    with pytest.raises(ValueError,match="sum to one"):
+        mesh.validate(model)
