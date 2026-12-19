@@ -4,7 +4,7 @@ import pytest
 from PIL import Image
 from softframe.geometry import Vec2
 from softframe.anatomy import AnatomyProfile, JointLimit, PoseConstraintSet, build_humanoid_skeleton
-from softframe.animation import Pose, Timeline, Track, Keyframe
+from softframe.animation import Pose, Timeline, Track, Keyframe, CelExposure, ExposureTrack, ExposureSheet
 from softframe.character import Bone, CharacterModel, CharacterPart
 from softframe.character_render import CharacterRenderer
 from softframe.drawing import DrawingDocument
@@ -115,10 +115,8 @@ def test_supersampled_shot_render_keeps_project_dimensions(tmp_path):
     shot = Shot("final-quality", 0, 2, [], background_path=None)
     project = ProductionProject("HQ", 12, width, height, [Scene("Scene", [shot])], [])
     pipeline = ShotRenderer(project)
-    pipeline.exposure_sheets[shot.id] = __import__("softframe.animation", fromlist=["ExposureSheet"]).ExposureSheet(
-        12, 2, [__import__("softframe.animation", fromlist=["ExposureTrack"]).ExposureTrack(
-            "ink", [__import__("softframe.animation", fromlist=["CelExposure"]).CelExposure(0, 2, "drawing")]
-        )]
+    pipeline.exposure_sheets[shot.id] = ExposureSheet(
+        12, 2, [ExposureTrack("ink", [CelExposure(0, 2, "drawing")])]
     )
     pipeline.drawings["drawing"] = doc
     result = pipeline.render_shot(shot, tmp_path / "hq-shot", quality_scale=3)
