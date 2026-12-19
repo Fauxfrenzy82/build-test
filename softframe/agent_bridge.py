@@ -74,6 +74,27 @@ class SoftframeBridge:
         args = arguments or {}
         if not isinstance(args, dict):
             raise ValueError("tool arguments must be an object")
+        schema = next((tool["inputSchema"] for tool in TOOLS if tool["name"] == name), None)
+        if schema is None:
+            raise KeyError(f"unknown Softframe tool: {name}")
+        unknown = set(args) - set(schema.get("properties", {}))
+        missing = set(schema.get("required", [])) - set(args)
+        if unknown:
+            raise ValueError("unsupported arguments: " + ", ".join(sorted(unknown)))
+        if missing:
+            raise ValueError("missing arguments: " + ", ".join(sorted(missing)))
+        for key, value in args.items():
+            rule = schema["properties"][key]
+            expected = rule.get("type")
+            if expected == "integer" and (isinstance(value, bool) or not isinstance(value, int)):
+                raise ValueError(key + " must be an integer")
+            if expected == "number" and (isinstance(value, bool) or not isinstance(value, (int, float))):
+                raise ValueError(key + " must be a number")
+            if expected == "string" and not isinstance(value, str):
+                raise ValueError(key + " must be a string")
+            if expected in ("integer", "number"):
+                if "minimum" in rule and value < rule["minimum"] or "maximum" in rule and value > rule["maximum"] or "exclusiveMinimum" in rule and value <= rule["exclusiveMinimum"]:
+                    raise ValueError(key + " is outside the supported range")
         if name == "softframe.project.inspect":
             if args:
                 raise ValueError("this tool accepts no arguments")
