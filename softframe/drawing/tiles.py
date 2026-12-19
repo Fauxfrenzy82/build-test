@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image, ImageChops
 import io, json, uuid, zipfile
 from .brush import Brush
-from .canvas import _round_tip_mask
+from .canvas import _brush_tip_mask
 
 @dataclass
 class RasterTileLayer:
@@ -45,7 +45,8 @@ class RasterTileLayer:
         if alpha<=0: return
         if brush.tip=="square": patch=Image.new("L",(diameter,diameter),alpha)
         else:
-            patch=_round_tip_mask(diameter,round(brush.hardness*100))
+            patch=_brush_tip_mask(diameter,round(brush.hardness*100),brush.tip,\
+                                  round(brush.angle_degrees)%360,round(brush.aspect_ratio*100))
             if alpha<255: patch=patch.point(lambda v:round(v*alpha/255))
         right=left+diameter; bottom=top+diameter
         tx0=max(0,left//self.tile_size); ty0=max(0,top//self.tile_size)
@@ -64,11 +65,15 @@ class RasterTileLayer:
                 dab=patch.crop((x0-left,y0-top,x1-left,y1-top))
                 existing=current.crop((x0-ox,y0-oy,x1-ox,y1-oy))
                 current.paste(ImageChops.lighter(existing,dab),(x0-ox,y0-oy))
-    def stroke(self,points:list[tuple[float,float,float]],brush:Brush,erase:bool=False,selection=None)->None:
+    def stroke(self,points:list[tuple[float,float,float]],brush:Brush,erase:bool=False,selection=None,smoothing:float=0.0)->None:
         if selection is not None and (selection.width,selection.height)!=(self.width,self.height):
             raise ValueError("selection and raster layer dimensions must match")
         if not points: return
         samples=[(float(x),float(y),max(0,min(1,float(p)))) for x,y,p in points]
+        if not 0.0 <= smoothing <= 1.0: raise ValueError("smoothing must be between 0 and 1")
+        if smoothing and len(samples)>2:
+            from .quality import smooth_stroke_points
+            samples=smooth_stroke_points(samples,samples_per_segment=6,tension=smoothing)
         masks={}
         if len(samples)==1: self._dab(*samples[0],brush,masks,erase)
         else:
