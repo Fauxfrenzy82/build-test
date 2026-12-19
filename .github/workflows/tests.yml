@@ -2,9 +2,9 @@ name: tests
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
-    branches: [main]
+    branches: ["**"]
 
 jobs:
   test:
@@ -33,5 +33,20 @@ jobs:
             renders/softframe-1mb-demo/softframe_scene.mp4
             renders/softframe-1mb-demo/manifest.json
             renders/softframe-1mb-demo/softframe_scene.probe.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Render articulated character performance
+        run: python examples/create_performance_demo.py --output renders/performance --seconds 6 --fps 24 --quality 2
+      - name: Verify articulated performance video
+        run: |
+          test -s renders/performance/softframe_performance.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of json renders/performance/softframe_performance.mp4
+          test "$(find renders/performance/frames -name 'frame_*.png' | wc -l)" -eq 144
+      - uses: actions/upload-artifact@v4
+        with:
+          name: softframe-articulated-performance-demo
+          path: |
+            renders/performance/softframe_performance.mp4
+            renders/performance/manifest.json
           if-no-files-found: error
           retention-days: 30
