@@ -86,3 +86,21 @@ def test_character_timeline_exports_frame_sequence(tmp_path):
     assert (tmp_path/"clip"/"frames"/"frame_000002.png").exists()
     manifest=__import__("json").loads((tmp_path/"clip"/"manifest.json").read_text())
     assert manifest["inbetween_generation"]=="none"
+
+def test_character_renderer_quality_path_supersamples_and_returns_native_size():
+    from softframe.character_render import CharacterRenderer
+    from softframe.character import Bone, CharacterPart, CharacterModel
+    from softframe.geometry import Vec2
+    from softframe.drawing import DrawingDocument
+    doc = DrawingDocument(48, 48)
+    layer = doc.layers[0]
+    layer.elements.append({"type":"path","commands":[
+        {"op":"move","points":[[5.2,5.3]]},
+        {"op":"line","points":[[40.7,36.4]]}],
+        "stroke":[20,30,40,255],"stroke_width":2.0,"fill":None})
+    bone = Bone("root", Vec2(0,0), 10)
+    model = CharacterModel("Quality",48,48,[bone],[CharacterPart("body",layer.id,bone.id)])
+    image = CharacterRenderer(doc,model).render_quality(scale=4)
+    assert image.size == (48,48)
+    assert image.mode == "RGBA"
+    assert any(0 < a < 255 for a in image.getchannel("A").getdata())
