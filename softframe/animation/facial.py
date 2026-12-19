@@ -1,7 +1,6 @@
 """Procedural facial-expression controls for layered 2D character artwork."""
 from __future__ import annotations
 from math import isfinite
-from ..character import CharacterModel
 from .timeline import Pose
 
 _PRESETS = {
