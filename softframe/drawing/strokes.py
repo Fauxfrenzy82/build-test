@@ -43,7 +43,8 @@ class StrokeBuilder:
         brush={"name":self.brush.name,"color":list(self.brush.color),"size":self.brush.size,
                "opacity":self.brush.opacity,"hardness":self.brush.hardness,"spacing":self.brush.spacing,"tip":self.brush.tip,
                "min_size_ratio":self.brush.min_size_ratio,"pressure_size":self.brush.pressure_size,
-               "pressure_opacity":self.brush.pressure_opacity,"pressure_curve":self.brush.pressure_curve}
+               "pressure_opacity":self.brush.pressure_opacity,"pressure_curve":self.brush.pressure_curve,
+               "angle_degrees":self.brush.angle_degrees,"aspect_ratio":self.brush.aspect_ratio}
         base={"type":"stroke","brush":brush,"points":[p.as_list() for p in self.points]}
         result=[base]
         if self.mirror_x is not None:

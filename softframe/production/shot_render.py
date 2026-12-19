@@ -21,7 +21,8 @@ class ShotRenderer:
                  drawings: dict[str, object] | None = None,
                  exposure_sheets: dict[str, ExposureSheet] | None = None,
                  backgrounds: dict[str, Image.Image | list[dict]] | None = None,
-                 placements: dict[str, tuple[int,int]] | None = None):
+                 placements: dict[str, tuple[int,int]] | None = None,
+                 overlays: dict[str, list[Image.Image]] | None = None):
         project.validate()
         self.project=project
         self.characters=characters or {}
@@ -30,6 +31,12 @@ class ShotRenderer:
         self.exposure_sheets=exposure_sheets or {}
         self.backgrounds=backgrounds or {}
         self.placements=placements or {}
+        self.overlays=overlays or {}
+        for shot_id, frames in self.overlays.items():
+            if shot_id not in {shot.id for scene in project.scenes for shot in scene.shots}:
+                raise ValueError(f"overlay supplied for unknown shot: {shot_id}")
+            if not isinstance(frames,list) or any(not isinstance(frame,Image.Image) for frame in frames):
+                raise ValueError("shot overlays must be lists of Pillow images")
         for character_id, renderer in self.characters.items():
             if character_id not in project.character_ids:
                 raise ValueError(f"renderer supplied for unregistered character: {character_id}")
@@ -117,6 +124,12 @@ class ShotRenderer:
                 x,y=self.placements.get(character_id,((self.project.width-sprite.width)//2,
                                                        (self.project.height-sprite.height)//2))
                 canvas.alpha_composite(sprite,(int(x),int(y)))
+            overlay_frames=self.overlays.get(shot.id,[])
+            if local_frame < len(overlay_frames):
+                overlay=overlay_frames[local_frame].convert("RGBA")
+                if overlay.size!=(self.project.width,self.project.height):
+                    overlay=overlay.resize((self.project.width,self.project.height),Image.Resampling.LANCZOS)
+                canvas=Image.alpha_composite(canvas,overlay)
             camera=camera_track.sample(local_frame,default_camera)
             final=camera.apply(canvas,(self.project.width,self.project.height))
             final.save(frames_dir/f"frame_{local_frame:06d}.png",format="PNG")
@@ -124,7 +137,7 @@ class ShotRenderer:
             "scene_id":next((s.id for s in self.project.scenes if shot in s.shots),None),
             "shot_id":shot.id,"shot_name":shot.name,"fps":self.project.fps,
             "frame_count":shot.duration_frames,"width":self.project.width,"height":self.project.height,
-            "tracks":["background","authored-cels","characters","camera"],"video_exported":False,
+            "tracks":["background","authored-cels","characters"]+(["foreground-overlays"] if shot.id in self.overlays else [])+["camera"],"video_exported":False,
             "audio_included":False,"inbetween_generation":"none","frames":"frames/frame_%06d.png"}
         Path(output).mkdir(parents=True,exist_ok=True)
         (Path(output)/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
