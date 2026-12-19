@@ -87,7 +87,6 @@ def test_3d_overlay_frames_composite_into_2d_production_shot(tmp_path):
     project=ProductionProject("Hybrid",12,width,height,[Scene("Scene",[shot])],[])
     background=Image.new("RGBA",(width,height),(245,240,230,255))
     overlay=Image.new("RGBA",(width,height),(0,0,0,0))
-    overlay.rectangle if False else None
     from PIL import ImageDraw
     ImageDraw.Draw(overlay).ellipse((16,10,32,30),fill=(220,30,40,255))
     frames=[overlay,overlay.copy()]
