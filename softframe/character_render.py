@@ -45,3 +45,12 @@ class CharacterRenderer:
                 if opacity<1: image.putalpha(image.getchannel("A").point(lambda a:round(a*opacity)))
             result=Image.alpha_composite(result,image)
         return result
+
+    def render_quality(self, poses:dict[str,Pose]|None=None, background=(0,0,0,0),
+                       scale:int=3)->Image.Image:
+        """Render a character supersampled and downsampled for final 2D artwork."""
+        if not isinstance(scale,int) or scale<1 or scale>8:
+            raise ValueError("quality scale must be an integer between 1 and 8")
+        high=CharacterRenderer(self.document,self.character,scale=scale).render(poses,background)
+        target=(self.document.width,self.document.height)
+        return high.resize(target,Image.Resampling.LANCZOS) if scale>1 else high
