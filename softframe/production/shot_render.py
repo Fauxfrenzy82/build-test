@@ -81,7 +81,7 @@ class ShotRenderer:
         left=(fitted.width-size[0])//2; top=(fitted.height-size[1])//2
         return fitted.crop((left,top,left+size[0],top+size[1]))
 
-    def _cel_layer(self, shot: Shot, frame: int, quality_scale: int = 1) -> Image.Image:
+    def _cel_layer(self, shot: Shot, frame: int, quality_scale: int = 1, cache: dict | None = None) -> Image.Image:
         size=(self.project.width*quality_scale,self.project.height*quality_scale)
         result=Image.new("RGBA",size,(0,0,0,0))
         sheet=self.exposure_sheets.get(shot.id)
@@ -95,7 +95,12 @@ class ShotRenderer:
             if doc is None: raise ValueError(f"missing cel drawing: {exposure.drawing_document_id}")
             if (doc.width,doc.height)!=(self.project.width,self.project.height):
                 raise ValueError(f"cel dimensions differ from project canvas: {exposure.drawing_document_id}")
-            layer=DrawingCanvas(doc,scale=quality_scale).render()
+            cache_key=(exposure.drawing_document_id,quality_scale)
+            if cache is not None and cache_key in cache:
+                layer=cache[cache_key]
+            else:
+                layer=DrawingCanvas(doc,scale=quality_scale).render()
+                if cache is not None: cache[cache_key]=layer
             result=Image.alpha_composite(result,layer)
         return result
 
@@ -109,6 +114,15 @@ class ShotRenderer:
             float(shot.camera.get("zoom",1.0)),float(shot.camera.get("rotation",0.0)))
         camera_track=CameraTrack()
         raw_keys=shot.camera.get("keyframes",[])
+        cel_cache={}
+        scaled_characters={}
+        for character_id in shot.character_ids:
+            renderer=self.characters.get(character_id)
+            if renderer is not None:
+                scaled_characters[character_id]=CharacterRenderer(
+                    renderer.document,renderer.character,
+                    scale=renderer.scale*quality_scale,meshes=renderer.meshes,
+                )
         if raw_keys:
             from .camera import CameraKeyframe
             camera_track=CameraTrack([CameraKeyframe(int(k["frame"]),
@@ -118,15 +132,13 @@ class ShotRenderer:
                 k.get("interpolation","smooth")) for k in raw_keys])
         for local_frame in range(shot.duration_frames):
             canvas=self._background(shot,quality_scale)
-            canvas=Image.alpha_composite(canvas,self._cel_layer(shot,local_frame,quality_scale))
+            canvas=Image.alpha_composite(canvas,self._cel_layer(shot,local_frame,quality_scale,cel_cache))
             for character_id in shot.character_ids:
                 renderer=self.characters.get(character_id)
                 if renderer is None: raise ValueError(f"missing character renderer: {character_id}")
                 timeline=self.character_timelines.get(character_id)
                 poses=timeline.sample(min(local_frame,timeline.duration_frames-1)) if timeline else None
-                scaled_renderer=CharacterRenderer(renderer.document,renderer.character,
-                    scale=renderer.scale*quality_scale,meshes=renderer.meshes)
-                sprite=scaled_renderer.render(poses)
+                sprite=scaled_characters[character_id].render(poses)
                 x,y=self.placements.get(character_id,((self.project.width-sprite.width//quality_scale)//2,
                                                        (self.project.height-sprite.height//quality_scale)//2))
                 canvas.alpha_composite(sprite,(round(x*quality_scale),round(y*quality_scale)))
