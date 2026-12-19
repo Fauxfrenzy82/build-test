@@ -118,8 +118,6 @@ class SoftframeBridge:
                        "fill": self._color(args["fill"]),
                        "stroke": self._color(args["stroke"]) if args.get("stroke") else None,
                        "stroke_width": float(args.get("stroke_width", 0))}
-            if element["width"] if False else False:  # keeps element schema data-only
-                raise AssertionError("unreachable")
             if element["bounds"][2] <= 0 or element["bounds"][3] <= 0:
                 raise ValueError("ellipse dimensions must be positive")
             layer.add_element(element)
@@ -227,3 +225,14 @@ def serve(host: str = "127.0.0.1", port: int = 8765,
         server.serve_forever()
     finally:
         server.server_close()
+
+
+def main() -> None:
+    import argparse
+    parser = argparse.ArgumentParser(description="Expose bounded Softframe tools to an AI client")
+    parser.add_argument("--host", default=os.environ.get("SOFTFRAME_BRIDGE_HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("SOFTFRAME_BRIDGE_PORT", "8765")))
+    parser.add_argument("--workspace", default=os.environ.get("SOFTFRAME_WORKSPACE", "softframe-workspace"))
+    parser.add_argument("--token", default=os.environ.get("SOFTFRAME_BRIDGE_TOKEN"))
+    args = parser.parse_args()
+    serve(args.host, args.port, args.workspace, args.token)
