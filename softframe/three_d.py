@@ -235,12 +235,14 @@ class Camera3D:
 class SoftwareRenderer3D:
     """Perspective triangle rasterizer with a per-pixel depth buffer and toon lighting."""
     def __init__(self, width: int = 640, height: int = 360,
-                 camera: Camera3D | None = None, background=(22, 29, 48)):
+                 camera: Camera3D | None = None, background=(22, 29, 48),
+                 transparent_background: bool = False):
         if width < 16 or height < 16:
             raise ValueError("3D render dimensions must be at least 16px")
         self.width, self.height = width, height
         self.camera = camera or Camera3D()
         self.background = background
+        self.transparent_background = bool(transparent_background)
         self.light = Vec3(-0.45, 0.8, 0.55).normalized()
 
     @staticmethod
@@ -285,22 +287,25 @@ class SoftwareRenderer3D:
                root: Vec3 = Vec3()) -> Image.Image:
         character.validate()
         transforms=character.rig.world_transforms(poses)
-        image=Image.new("RGBA",(self.width,self.height),self.background+(255,))
-        # A restrained sky gradient and a perspective ground plane make the
-        # character inhabit a scene instead of floating on a flat color.
-        draw=ImageDraw.Draw(image)
-        for y in range(self.height):
-            t=y/max(1,self.height-1)
-            color=tuple(round(self.background[i]*(1-t)+(self.background[i]*0.58+18)*t) for i in range(3))
-            draw.line((0,y,self.width,y),fill=color+(255,))
+        if self.transparent_background:
+            image=Image.new("RGBA",(self.width,self.height),(0,0,0,0))
+        else:
+            image=Image.new("RGBA",(self.width,self.height),self.background+(255,))
+            # A restrained sky gradient and perspective ground plane ground the character.
+            draw=ImageDraw.Draw(image)
+            for y in range(self.height):
+                t=y/max(1,self.height-1)
+                color=tuple(round(self.background[i]*(1-t)+(self.background[i]*0.58+18)*t) for i in range(3))
+                draw.line((0,y,self.width,y),fill=color+(255,))
         depth=[float("inf")]*(self.width*self.height)
-        floor=Material3D("ground",(66,76,91),3)
-        floor_points=[Vec3(-30,-0.30,-18),Vec3(30,-0.30,-18),
-                      Vec3(30,-0.30,5),Vec3(-30,-0.30,5)]
-        floor_projected=[self.camera.project(v,self.width,self.height) for v in floor_points]
-        if all(p is not None for p in floor_projected):
-            self._triangle(image,depth,[floor_projected[0],floor_projected[1],floor_projected[2]],floor)
-            self._triangle(image,depth,[floor_projected[0],floor_projected[2],floor_projected[3]],floor)
+        if not self.transparent_background:
+            floor=Material3D("ground",(66,76,91),3)
+            floor_points=[Vec3(-30,-0.30,-18),Vec3(30,-0.30,-18),
+                          Vec3(30,-0.30,5),Vec3(-30,-0.30,5)]
+            floor_projected=[self.camera.project(v,self.width,self.height) for v in floor_points]
+            if all(p is not None for p in floor_projected):
+                self._triangle(image,depth,[floor_projected[0],floor_projected[1],floor_projected[2]],floor)
+                self._triangle(image,depth,[floor_projected[0],floor_projected[2],floor_projected[3]],floor)
         for part in character.parts:
             bone_pos,bone_rot=transforms[part.bone]
             world=[root+bone_pos+rotate3(v,bone_rot) for v in part.vertices]
@@ -328,7 +333,7 @@ class SoftwareRenderer3D:
             old.unlink()
         total_motion=max(1,round(duration*motion_fps))
         repeats=output_fps//motion_fps
-        renderer=SoftwareRenderer3D(self.width,self.height,camera or self.camera,self.background)
+        renderer=SoftwareRenderer3D(self.width,self.height,camera or self.camera,self.background,self.transparent_background)
         out_index=0
         for frame in range(total_motion):
             pose=walk_cycle_pose(frame,motion_fps)
@@ -355,7 +360,7 @@ class SoftwareRenderer3D:
         if scale == 1:
             return self.render(character, poses, root)
         high = SoftwareRenderer3D(self.width*scale, self.height*scale,
-                                  self.camera, self.background).render(character, poses, root)
+                                  self.camera, self.background, self.transparent_background).render(character, poses, root)
         return high.resize((self.width, self.height), Image.Resampling.LANCZOS)
 
 
