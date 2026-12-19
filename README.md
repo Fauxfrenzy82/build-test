@@ -103,3 +103,52 @@ pytest -q
 \`\`\`
 
 Python 3.10+ and Pillow 10+ are required. FFmpeg/FFprobe are needed only for MP4 export.
+
+## High-quality 2D drawing and animation
+
+Softframe keeps drawing documents editable while offering supersampled final rendering. For a still illustration, use the quality renderer:
+
+```python
+from softframe.drawing import DrawingDocument, render_document
+
+document = DrawingDocument(1920, 1080, "Character key art")
+image = render_document(document, scale=3)  # 3x internal render, native-size output
+image.save("character.png")
+```
+
+Vector stroke elements may opt into deterministic pressure-aware curve smoothing with a `smoothing` value from 0 to 1. Sparse raster layers support round, square, calligraphy and airbrush tips, including angle and aspect ratio. For exposure-sheet animation, pass `quality_scale=2` or `3` to `render_exposure_sequence`; output dimensions remain the drawing's normal dimensions while the internal render is supersampled and downsampled with Lanczos.
+
+Use higher quality scales for final frames and lower scales for interactive previews. Supersampling improves edge quality; it does not invent detail or replace careful character drawing and animation.
+
+
+## Complex scene composition, crowds and combat effects
+
+Softframe now exposes three reusable production systems:
+
+- `SceneCompositor` composites uniquely named RGBA layers back-to-front with depth, opacity, visibility, blur, camera offsets and per-layer parallax. Optional depth-of-field blur is controlled by a focus depth.
+- `CrowdRenderer` reuses authored sprite assets across many `CrowdAgent` instances, sorts them by depth, supports independent scale/facing/opacity/motion and caches four projected-height LOD tiers. Enable lightweight motion ghosts for fast-moving background fighters.
+- `EffectsRenderer` creates transparent supersampled passes for energy glows, speed-line fields, tapered slash trails, impact bursts and deterministic particle positions. These passes can be composited with scene layers or supplied as the existing shot foreground overlays.
+
+Example:
+
+```python
+from PIL import Image
+from softframe import SceneLayer, SceneCompositor, CrowdAgent, CrowdRenderer, EffectsRenderer
+
+background = Image.open("background.png").convert("RGBA")
+hero = Image.open("fighter.png").convert("RGBA")
+crowd = CrowdRenderer({"fighter": hero})
+crowd_layer = crowd.render((1920, 1080), [
+    CrowdAgent(120 + i * 80, 500, "fighter", scale=0.35, depth=i / 20)
+], time=0.4, motion_blur=True)
+
+fx = EffectsRenderer(1920, 1080, supersample=2)
+slash = fx.slash_trail([(500, 500), (850, 260), (1250, 180)])
+frame = SceneCompositor(1920, 1080).render([
+    SceneLayer("background", background, depth=0),
+    SceneLayer("crowd", crowd_layer, depth=2),
+    SceneLayer("slash", slash, depth=3),
+])
+```
+
+These are deterministic rendering and compositing systems, not generative art models: visual fidelity still depends on the supplied character sprites, layer artwork, rigging and authored motion. Crowd LOD reduces repeated raster work; it does not synthesize unique crowd identities.

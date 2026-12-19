@@ -4,7 +4,7 @@ import pytest
 from PIL import Image
 from softframe.geometry import Vec2
 from softframe.anatomy import AnatomyProfile, JointLimit, PoseConstraintSet, build_humanoid_skeleton
-from softframe.animation import Pose, Timeline, Track, Keyframe
+from softframe.animation import Pose, Timeline, Track, Keyframe, CelExposure, ExposureTrack, ExposureSheet
 from softframe.character import Bone, CharacterModel, CharacterPart
 from softframe.character_render import CharacterRenderer
 from softframe.drawing import DrawingDocument
@@ -96,3 +96,32 @@ def test_3d_overlay_frames_composite_into_2d_production_shot(tmp_path):
     assert frame.getpixel((24,20))==(220,30,40,255)
     manifest=json.loads((tmp_path/"hybrid/scene_000_shot_000/manifest.json").read_text())
     assert "foreground-overlays" in manifest["tracks"]
+
+
+def test_supersampled_shot_render_keeps_project_dimensions(tmp_path):
+    width = 40
+    height = 32
+    doc = DrawingDocument(width, height)
+    doc.layers[0].elements.append({
+        "type": "path",
+        "commands": [
+            {"op": "move", "points": [[3.2, 4.1]]},
+            {"op": "cubic", "points": [[12.7, 1.4], [27.3, 29.1], [36.2, 5.8]]},
+        ],
+        "stroke": [30, 50, 90, 255],
+        "stroke_width": 1.1,
+        "fill": None,
+    })
+    shot = Shot("final-quality", 0, 2, [], background_path=None)
+    project = ProductionProject("HQ", 12, width, height, [Scene("Scene", [shot])], [])
+    pipeline = ShotRenderer(project)
+    pipeline.exposure_sheets[shot.id] = ExposureSheet(
+        12, 2, [ExposureTrack("ink", [CelExposure(0, 2, "drawing")])]
+    )
+    pipeline.drawings["drawing"] = doc
+    result = pipeline.render_shot(shot, tmp_path / "hq-shot", quality_scale=3)
+    frame = Image.open(tmp_path / "hq-shot" / "frames" / "frame_000000.png")
+    assert frame.size == (width, height)
+    manifest = json.loads((tmp_path / "hq-shot" / "manifest.json").read_text())
+    assert manifest["quality_scale"] == 3
+    assert result["frames"] == 2

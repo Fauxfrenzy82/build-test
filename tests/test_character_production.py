@@ -132,3 +132,23 @@ def test_weighted_mesh_rejects_invalid_weights():
                           [(0,1,2)],[{root.id:0.5},{root.id:1.0},{root.id:1.0}])
     with pytest.raises(ValueError,match="sum to one"):
         mesh.validate(model)
+
+
+def test_character_sequence_quality_scale_preserves_native_frame_dimensions(tmp_path):
+    from softframe.animation.render import render_character_sequence
+    from PIL import Image
+    doc = DrawingDocument(28, 20)
+    layer = doc.layers[0]
+    layer.elements.append({"type": "path", "commands": [
+        {"op": "move", "points": [[2.3, 3.2]]},
+        {"op": "cubic", "points": [[8.1, 1.2], [20.4, 18.2], [26.1, 4.3]]},
+    ], "stroke": [25, 45, 80, 255], "stroke_width": 1.2, "fill": None})
+    bone = Bone("root", Vec2(0, 0), 10)
+    model = CharacterModel("quality", 28, 20, [bone], [CharacterPart("body", layer.id, bone.id)])
+    renderer = CharacterRenderer(doc, model)
+    timeline = Timeline(12, 2, [Track(bone.id, [Keyframe(0, Pose()), Keyframe(1, Pose(x=1))])])
+    render_character_sequence(renderer, timeline, tmp_path / "hq-character", quality_scale=3)
+    frame = Image.open(tmp_path / "hq-character" / "frames" / "frame_000000.png")
+    assert frame.size == (28, 20)
+    manifest = __import__("json").loads((tmp_path / "hq-character" / "manifest.json").read_text())
+    assert manifest["quality_scale"] == 3

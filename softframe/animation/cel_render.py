@@ -11,8 +11,10 @@ from .exposure import ExposureSheet
 def render_exposure_sequence(sheet: ExposureSheet, drawings: dict[str, DrawingDocument],
                              output: str | Path, width: int | None = None,
                              height: int | None = None, scale: int = 1,
-                             background: tuple[int,int,int,int] = (0,0,0,0)) -> dict:
+                             background: tuple[int,int,int,int] = (0,0,0,0), quality_scale: int = 1) -> dict:
     if scale < 1: raise ValueError("scale must be >= 1")
+    if not isinstance(quality_scale,int) or not 1 <= quality_scale <= 8:
+        raise ValueError("quality_scale must be an integer between 1 and 8")
     if len(background) != 4 or any(not isinstance(v,int) or not 0 <= v <= 255 for v in background):
         raise ValueError("background must be an RGBA tuple")
     referenced={cel.drawing_document_id for track in sheet.tracks for cel in track.cels}
@@ -31,7 +33,13 @@ def render_exposure_sequence(sheet: ExposureSheet, drawings: dict[str, DrawingDo
     out_width,out_height=source_width*scale,source_height*scale
     root=Path(output); frames=root/"frames"; frames.mkdir(parents=True,exist_ok=True)
     for stale in frames.glob("frame_[0-9][0-9][0-9][0-9][0-9][0-9].png"): stale.unlink()
-    rendered={key:DrawingCanvas(doc,scale=scale).render() for key,doc in drawings.items() if key in referenced}
+    rendered={}
+    for key,doc in drawings.items():
+        if key not in referenced: continue
+        high=DrawingCanvas(doc,scale=scale*quality_scale).render()
+        if quality_scale>1:
+            high=high.resize((out_width,out_height),Image.Resampling.LANCZOS)
+        rendered[key]=high
     for frame_index in range(sheet.duration_frames):
         composite=Image.new("RGBA",(out_width,out_height),background)
         sample=sheet.sample(frame_index)
@@ -43,7 +51,7 @@ def render_exposure_sequence(sheet: ExposureSheet, drawings: dict[str, DrawingDo
     manifest={"engine":"softframe","kind":"hand-drawn-anime-frame-sequence",
         "fps":sheet.fps,"frame_count":sheet.duration_frames,"width":out_width,"height":out_height,
         "track_order":[track.name for track in sheet.tracks],
-        "drawing_document_ids":sorted(referenced),"inbetween_generation":"none",
+        "drawing_document_ids":sorted(referenced),"inbetween_generation":"none","quality_scale":quality_scale,
         "video_exported":False,"frames":"frames/frame_%06d.png"}
     root.mkdir(parents=True,exist_ok=True)
     manifest_path=root/"manifest.json"
