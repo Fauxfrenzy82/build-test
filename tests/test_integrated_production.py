@@ -79,3 +79,21 @@ def test_shot_renderer_rejects_missing_character_renderer(tmp_path):
     project=ProductionProject("Pilot",24,16,16,[Scene("S",[shot])],["hero"])
     with pytest.raises(ValueError,match="missing character renderer"):
         ShotRenderer(project).render_project(tmp_path/"out")
+
+
+def test_3d_overlay_frames_composite_into_2d_production_shot(tmp_path):
+    width=48; height=48
+    shot=Shot("hybrid",0,2,[],background_path="bg")
+    project=ProductionProject("Hybrid",12,width,height,[Scene("Scene",[shot])],[])
+    background=Image.new("RGBA",(width,height),(245,240,230,255))
+    overlay=Image.new("RGBA",(width,height),(0,0,0,0))
+    overlay.rectangle if False else None
+    from PIL import ImageDraw
+    ImageDraw.Draw(overlay).ellipse((16,10,32,30),fill=(220,30,40,255))
+    frames=[overlay,overlay.copy()]
+    pipeline=ShotRenderer(project,backgrounds={"bg":background},overlays={shot.id:frames})
+    pipeline.render_project(tmp_path/"hybrid")
+    frame=Image.open(tmp_path/"hybrid/scene_000_shot_000/frames/frame_000000.png").convert("RGBA")
+    assert frame.getpixel((24,20))==(220,30,40,255)
+    manifest=json.loads((tmp_path/"hybrid/scene_000_shot_000/manifest.json").read_text())
+    assert "foreground-overlays" in manifest["tracks"]
