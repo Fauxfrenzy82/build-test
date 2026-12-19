@@ -45,8 +45,8 @@ class ShotRenderer:
                 if timeline.fps != project.fps:
                     raise ValueError(f"timeline FPS mismatch for character {character_id}")
 
-    def _background(self, shot: Shot) -> Image.Image:
-        size=(self.project.width,self.project.height)
+    def _background(self, shot: Shot, quality_scale: int = 1) -> Image.Image:
+        size=(self.project.width*quality_scale,self.project.height*quality_scale)
         if not shot.background_path:
             return Image.new("RGBA",size,(0,0,0,0))
         if shot.background_path in self.backgrounds:
@@ -69,8 +69,8 @@ class ShotRenderer:
                                         max(1,round(image.height*factor))),Image.Resampling.LANCZOS)
                 if opacity<1:
                     image.putalpha(image.getchannel("A").point(lambda a:round(a*opacity)))
-                x=int(plane.get("x",(size[0]-image.width)//2))
-                y=int(plane.get("y",(size[1]-image.height)//2))
+                x=round(float(plane.get("x",(self.project.width-image.width)//(2*quality_scale)))*quality_scale)
+                y=round(float(plane.get("y",(self.project.height-image.height)//(2*quality_scale)))*quality_scale)
                 composite.alpha_composite(image,(x,y))
             return composite
         source=source.convert("RGBA")
@@ -79,8 +79,8 @@ class ShotRenderer:
         left=(fitted.width-size[0])//2; top=(fitted.height-size[1])//2
         return fitted.crop((left,top,left+size[0],top+size[1]))
 
-    def _cel_layer(self, shot: Shot, frame: int) -> Image.Image:
-        size=(self.project.width,self.project.height)
+    def _cel_layer(self, shot: Shot, frame: int, quality_scale: int = 1) -> Image.Image:
+        size=(self.project.width*quality_scale,self.project.height*quality_scale)
         result=Image.new("RGBA",size,(0,0,0,0))
         sheet=self.exposure_sheets.get(shot.id)
         if sheet is None: return result
@@ -93,62 +93,69 @@ class ShotRenderer:
             if doc is None: raise ValueError(f"missing cel drawing: {exposure.drawing_document_id}")
             if (doc.width,doc.height)!=(self.project.width,self.project.height):
                 raise ValueError(f"cel dimensions differ from project canvas: {exposure.drawing_document_id}")
-            layer=DrawingCanvas(doc).render()
+            layer=DrawingCanvas(doc,scale=quality_scale).render()
             result=Image.alpha_composite(result,layer)
         return result
 
-    def render_shot(self, shot: Shot, output: str | Path) -> dict:
+    def render_shot(self, shot: Shot, output: str | Path, quality_scale: int = 1) -> dict:
+        if not isinstance(quality_scale,int) or not 1 <= quality_scale <= 6:
+            raise ValueError("quality_scale must be an integer between 1 and 6")
         frames_dir=Path(output)/"frames"; frames_dir.mkdir(parents=True,exist_ok=True)
         for stale in frames_dir.glob("frame_[0-9][0-9][0-9][0-9][0-9][0-9].png"): stale.unlink()
-        default_camera=CameraTransform(self.project.width/2+float(shot.camera.get("x",0.0)),
-            self.project.height/2+float(shot.camera.get("y",0.0)),
+        default_camera=CameraTransform((self.project.width/2+float(shot.camera.get("x",0.0)))*quality_scale,
+            (self.project.height/2+float(shot.camera.get("y",0.0)))*quality_scale,
             float(shot.camera.get("zoom",1.0)),float(shot.camera.get("rotation",0.0)))
         camera_track=CameraTrack()
         raw_keys=shot.camera.get("keyframes",[])
         if raw_keys:
             from .camera import CameraKeyframe
             camera_track=CameraTrack([CameraKeyframe(int(k["frame"]),
-                CameraTransform(self.project.width/2+float(k.get("x",0.0)),
-                    self.project.height/2+float(k.get("y",0.0)),
+                CameraTransform((self.project.width/2+float(k.get("x",0.0)))*quality_scale,
+                    (self.project.height/2+float(k.get("y",0.0)))*quality_scale,
                     float(k.get("zoom",default_camera.zoom)),float(k.get("rotation",default_camera.rotation))),
                 k.get("interpolation","smooth")) for k in raw_keys])
         for local_frame in range(shot.duration_frames):
-            canvas=self._background(shot)
-            canvas=Image.alpha_composite(canvas,self._cel_layer(shot,local_frame))
+            canvas=self._background(shot,quality_scale)
+            canvas=Image.alpha_composite(canvas,self._cel_layer(shot,local_frame,quality_scale))
             for character_id in shot.character_ids:
                 renderer=self.characters.get(character_id)
                 if renderer is None: raise ValueError(f"missing character renderer: {character_id}")
                 timeline=self.character_timelines.get(character_id)
                 poses=timeline.sample(min(local_frame,timeline.duration_frames-1)) if timeline else None
-                sprite=renderer.render(poses)
-                x,y=self.placements.get(character_id,((self.project.width-sprite.width)//2,
-                                                       (self.project.height-sprite.height)//2))
-                canvas.alpha_composite(sprite,(int(x),int(y)))
+                scaled_renderer=CharacterRenderer(renderer.document,renderer.character,
+                    scale=renderer.scale*quality_scale,meshes=renderer.meshes)
+                sprite=scaled_renderer.render(poses)
+                x,y=self.placements.get(character_id,((self.project.width-sprite.width//quality_scale)//2,
+                                                       (self.project.height-sprite.height//quality_scale)//2))
+                canvas.alpha_composite(sprite,(round(x*quality_scale),round(y*quality_scale)))
             overlay_frames=self.overlays.get(shot.id,[])
             if local_frame < len(overlay_frames):
                 overlay=overlay_frames[local_frame].convert("RGBA")
-                if overlay.size!=(self.project.width,self.project.height):
-                    overlay=overlay.resize((self.project.width,self.project.height),Image.Resampling.LANCZOS)
+                target_size=(self.project.width*quality_scale,self.project.height*quality_scale)
+                if overlay.size!=target_size:
+                    overlay=overlay.resize(target_size,Image.Resampling.LANCZOS)
                 canvas=Image.alpha_composite(canvas,overlay)
             camera=camera_track.sample(local_frame,default_camera)
-            final=camera.apply(canvas,(self.project.width,self.project.height))
+            high=camera.apply(canvas,(self.project.width*quality_scale,self.project.height*quality_scale))
+            final=high.resize((self.project.width,self.project.height),Image.Resampling.LANCZOS) if quality_scale>1 else high
             final.save(frames_dir/f"frame_{local_frame:06d}.png",format="PNG")
         manifest={"engine":"softframe","kind":"production-shot","project_id":self.project.id,
             "scene_id":next((s.id for s in self.project.scenes if shot in s.shots),None),
             "shot_id":shot.id,"shot_name":shot.name,"fps":self.project.fps,
             "frame_count":shot.duration_frames,"width":self.project.width,"height":self.project.height,
             "tracks":["background","authored-cels","characters"]+(["foreground-overlays"] if shot.id in self.overlays else [])+["camera"],"video_exported":False,
-            "audio_included":False,"inbetween_generation":"none","frames":"frames/frame_%06d.png"}
+            "audio_included":False,"inbetween_generation":"none","quality_scale":quality_scale,"frames":"frames/frame_%06d.png"}
         Path(output).mkdir(parents=True,exist_ok=True)
         (Path(output)/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
         return {"frames":shot.duration_frames,"manifest":str(Path(output)/"manifest.json")}
 
     def render_shot_video(self, shot: Shot, output: str | Path,
                           audio_path: str | Path | None = None,
-                          max_bytes: int | None = None, loop_audio: bool = False) -> dict:
+                          max_bytes: int | None = None, loop_audio: bool = False,
+                          quality_scale: int = 1) -> dict:
         """Render one production shot directly to a verified MP4."""
         with tempfile.TemporaryDirectory(prefix="softframe-shot-") as temporary:
-            rendered=self.render_shot(shot,Path(temporary)/"shot")
+            rendered=self.render_shot(shot,Path(temporary)/"shot",quality_scale=quality_scale)
             result=export_video(Path(temporary)/"shot"/"frames",output,self.project.fps,
                                 audio_path,max_bytes,loop_audio)
             manifest=json.loads(Path(rendered["manifest"]).read_text(encoding="utf-8"))
@@ -163,7 +170,8 @@ class ShotRenderer:
 
     def render_project_video(self, output: str | Path,
                              audio_path: str | Path | None = None,
-                             max_bytes: int | None = None, loop_audio: bool = False) -> dict:
+                             max_bytes: int | None = None, loop_audio: bool = False,
+                             quality_scale: int = 1) -> dict:
         """Render every project shot in order, concatenate frames, then mux one soundtrack."""
         with tempfile.TemporaryDirectory(prefix="softframe-project-") as temporary:
             root=Path(temporary); combined=root/"frames"; combined.mkdir()
@@ -171,7 +179,7 @@ class ShotRenderer:
             for scene_index,scene in enumerate(self.project.scenes):
                 for shot_index,shot in enumerate(scene.shots):
                     target=root/f"scene_{scene_index:03d}_shot_{shot_index:03d}"
-                    rendered=self.render_shot(shot,target)
+                    rendered=self.render_shot(shot,target,quality_scale=quality_scale)
                     for frame in sorted((target/"frames").glob("frame_[0-9][0-9][0-9][0-9][0-9][0-9].png")):
                         shutil.copyfile(frame,combined/f"frame_{cursor:06d}.png")
                         cursor+=1
@@ -183,7 +191,7 @@ class ShotRenderer:
                   "project_name":self.project.name,"fps":self.project.fps,"frame_count":cursor,
                   "duration_seconds":cursor/self.project.fps,"shots":shot_results,
                   "video_exported":True,"audio_included":result["audio_included"],
-                  "video_bytes":result["bytes"],"max_video_bytes":max_bytes}
+                  "video_bytes":result["bytes"],"max_video_bytes":max_bytes,"quality_scale":quality_scale}
         manifest_path=Path(output).with_suffix(".manifest.json")
         manifest_path.write_text(json.dumps(manifest,indent=2),encoding="utf-8")
         result["manifest"]=str(manifest_path)
