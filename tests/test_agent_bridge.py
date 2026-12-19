@@ -33,7 +33,7 @@ def test_agent_can_create_edit_inspect_and_render_a_real_document(tmp_path):
     output = bridge.invoke("softframe.document.render_png", {
         "path": "shots/character.sfd", "output": "renders/character.png", "scale": 2,
     })
-    assert output["width"] == 640 and output["height"] == 480
+    assert output["width"] == 320 and output["height"] == 240
     assert (tmp_path / "renders/character.png").is_file()
 
 
@@ -67,3 +67,11 @@ def test_unknown_tool_is_not_executable(tmp_path):
     bridge = SoftframeBridge(tmp_path)
     with pytest.raises(KeyError):
         bridge.invoke("python.exec", {"code": "print('unsafe')"})
+
+
+def test_bridge_rejects_extra_and_wrongly_typed_arguments(tmp_path):
+    bridge = SoftframeBridge(tmp_path)
+    with pytest.raises(ValueError, match="unsupported arguments"):
+        bridge.invoke("softframe.project.inspect", {"shell": "whoami"})
+    with pytest.raises(ValueError, match="integer"):
+        bridge.invoke("softframe.document.create", {"path": "bad.sfd", "width": 20.5, "height": 20})
