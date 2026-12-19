@@ -15,6 +15,8 @@ def render_3d_overlay_frames(character: Character3D, renderer: SoftwareRenderer3
         raise ValueError("frame_count and motion_fps must be positive")
     if not 1 <= quality_scale <= 4:
         raise ValueError("quality_scale must be between 1 and 4")
-    return [renderer.render_quality(character, walk_cycle_pose(frame, motion_fps),
-                                    scale=quality_scale)
+    transparent = SoftwareRenderer3D(renderer.width, renderer.height, renderer.camera,
+                                    renderer.background, transparent_background=True)
+    return [transparent.render_quality(character, walk_cycle_pose(frame, motion_fps),
+                                       scale=quality_scale)
             for frame in range(frame_count)]
