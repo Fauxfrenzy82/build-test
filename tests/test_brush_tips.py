@@ -20,3 +20,5 @@ def test_brush_rejects_invalid_tip_parameters():
     with pytest.raises(ValueError): Brush(tip="unknown")
     with pytest.raises(ValueError): Brush(aspect_ratio=0.01)
     with pytest.raises(ValueError): Brush(angle_degrees=float("nan"))
+    with pytest.raises(ValueError): Brush(size=float("nan"))
+    with pytest.raises(ValueError): Brush(spacing=float("nan"))
