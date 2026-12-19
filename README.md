@@ -103,3 +103,19 @@ pytest -q
 \`\`\`
 
 Python 3.10+ and Pillow 10+ are required. FFmpeg/FFprobe are needed only for MP4 export.
+
+## High-quality 2D drawing and animation
+
+Softframe keeps drawing documents editable while offering supersampled final rendering. For a still illustration, use the quality renderer:
+
+```python
+from softframe.drawing import DrawingDocument, render_document
+
+document = DrawingDocument(1920, 1080, "Character key art")
+image = render_document(document, scale=3)  # 3x internal render, native-size output
+image.save("character.png")
+```
+
+Vector stroke elements may opt into deterministic pressure-aware curve smoothing with a `smoothing` value from 0 to 1. Sparse raster layers support round, square, calligraphy and airbrush tips, including angle and aspect ratio. For exposure-sheet animation, pass `quality_scale=2` or `3` to `render_exposure_sequence`; output dimensions remain the drawing's normal dimensions while the internal render is supersampled and downsampled with Lanczos.
+
+Use higher quality scales for final frames and lower scales for interactive previews. Supersampling improves edge quality; it does not invent detail or replace careful character drawing and animation.
