@@ -32,6 +32,12 @@ def _brush_tip_mask(diameter:int,hardness_q:int,tip:str,angle_q:int,aspect_q:int
             px[x,y]=alpha
     return mask
 
+
+def _round_tip_mask(diameter:int,hardness_q:int)->Image.Image:
+    """Compatibility wrapper for the original round brush mask."""
+    return _brush_tip_mask(diameter,hardness_q,"round",0,28)
+
+
 class DrawingCanvas:
     def __init__(self,document:DrawingDocument,scale:int=1,raster_layers=()):
         if scale<1: raise ValueError("scale must be >= 1")
