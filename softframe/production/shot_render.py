@@ -67,10 +67,12 @@ class ShotRenderer:
                 if factor!=1:
                     image=image.resize((max(1,round(image.width*factor)),
                                         max(1,round(image.height*factor))),Image.Resampling.LANCZOS)
+                if quality_scale>1:
+                    image=image.resize((image.width*quality_scale,image.height*quality_scale),Image.Resampling.LANCZOS)
                 if opacity<1:
                     image.putalpha(image.getchannel("A").point(lambda a:round(a*opacity)))
-                x=round(float(plane.get("x",(self.project.width-image.width)//(2*quality_scale)))*quality_scale)
-                y=round(float(plane.get("y",(self.project.height-image.height)//(2*quality_scale)))*quality_scale)
+                x=round(float(plane.get("x",(self.project.width-image.width/quality_scale)//2))*quality_scale)
+                y=round(float(plane.get("y",(self.project.height-image.height/quality_scale)//2))*quality_scale)
                 composite.alpha_composite(image,(x,y))
             return composite
         source=source.convert("RGBA")
