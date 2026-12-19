@@ -19,6 +19,8 @@ class Brush:
     pressure_opacity:bool=False
     pressure_curve:Literal["linear","ease-in","ease-out","smooth"]="linear"
     def __post_init__(self):
+        numeric=(self.size,self.opacity,self.hardness,self.spacing,self.min_size_ratio,self.angle_degrees,self.aspect_ratio)
+        if any(not isfinite(v) for v in numeric): raise ValueError("brush parameters must be finite")
         if self.size<=0: raise ValueError("brush size must be positive")
         if not 0<=self.opacity<=1: raise ValueError("opacity must be between 0 and 1")
         if not 0<=self.hardness<=1: raise ValueError("hardness must be between 0 and 1")
