@@ -8,6 +8,13 @@ from .paths import Path
 from .brush import Brush
 from ..geometry import Vec2, clamp
 
+def _smooth_samples(samples, smoothing):
+    if smoothing <= 0 or len(samples) < 3:
+        return samples
+    # Local import avoids a module cycle: quality uses DrawingCanvas for rasterization.
+    from .quality import smooth_stroke_points
+    return smooth_stroke_points(samples, samples_per_segment=6, tension=min(1.0, smoothing))
+
 @lru_cache(maxsize=512)
 def _brush_tip_mask(diameter:int,hardness_q:int,tip:str,angle_q:int,aspect_q:int)->Image.Image:
     diameter=max(1,diameter); hardness=hardness_q/100
@@ -75,6 +82,7 @@ class DrawingCanvas:
         for p in points:
             if len(p)<2: raise ValueError("stroke points require x and y")
             samples.append((float(p[0]),float(p[1]),clamp(float(p[2]) if len(p)>2 else 1.0,0.0,1.0)))
+        samples=_smooth_samples(samples,float(item.get("smoothing",0.0)))
         mask=Image.new("L",image.size,0)
         if len(samples)==1: self._dab_mask(mask,*samples[0],brush)
         else:
@@ -95,6 +103,7 @@ class DrawingCanvas:
         for p in points:
             if len(p)<2: raise ValueError("erase points require x and y")
             samples.append((float(p[0]),float(p[1]),clamp(float(p[2]) if len(p)>2 else 1.0,0.0,1.0)))
+        samples=_smooth_samples(samples,float(item.get("smoothing",0.0)))
         mask=Image.new("L",image.size,0)
         if len(samples)==1: self._dab_mask(mask,*samples[0],brush,True)
         else:
