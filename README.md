@@ -152,3 +152,31 @@ frame = SceneCompositor(1920, 1080).render([
 ```
 
 These are deterministic rendering and compositing systems, not generative art models: visual fidelity still depends on the supplied character sprites, layer artwork, rigging and authored motion. Crowd LOD reduces repeated raster work; it does not synthesize unique crowd identities.
+
+
+## AI-operable workspace bridge
+
+Softframe now includes a bounded tool interface so an AI client can inspect the engine, create and edit native drawing documents, render previews and run the articulated performance demo. The bridge exposes explicit operations; it does **not** expose arbitrary shell commands or Python execution.
+
+Local HTTP tool bridge:
+
+```bash
+softframe-agent-bridge --workspace ./softframe-workspace
+```
+
+- `GET /health` reports service health.
+- `GET /v1/tools` returns the tool catalog and JSON input schemas.
+- `POST /v1/invoke` invokes one allowlisted tool with JSON arguments.
+- Workspace paths are confined to the configured workspace; document creation refuses overwrite.
+- Bind to localhost for local use. A bearer token is mandatory when binding to a non-local interface; use HTTPS and a trusted gateway before exposing it remotely.
+
+Optional MCP server for clients that support Model Context Protocol:
+
+```bash
+python -m pip install -e ".[agent]"
+SOFTFRAME_WORKSPACE=./softframe-workspace softframe-mcp
+```
+
+The MCP server exposes drawing-document creation, inspection, layer and ellipse editing, PNG rendering, engine inspection and the articulated performance demo. Configure a compatible MCP client to launch this server locally. Remote ChatGPT access is not automatically enabled by installing the bridge: it requires a reachable, authenticated MCP deployment and an explicit client connection.
+
+This is the first control layer, not a claim that every Softframe feature is already AI-operable. Character rig authoring, detailed path editing, timeline manipulation, project assembly and interactive visual feedback remain to be exposed and tested as further tools.
