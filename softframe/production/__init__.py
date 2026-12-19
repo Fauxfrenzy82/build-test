@@ -4,3 +4,5 @@ from .camera import CameraTransform, CameraKeyframe, CameraTrack
 from .shot_render import ShotRenderer
 __all__=["StoryboardPanel","Shot","Scene","ProductionProject",
          "CameraTransform","CameraKeyframe","CameraTrack","ShotRenderer"]
+
+from .three_d import render_3d_overlay_frames
