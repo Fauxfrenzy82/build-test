@@ -1,7 +1,6 @@
 """Deterministic procedural 2D gait for editable Softframe character rigs."""
 from __future__ import annotations
 from math import isfinite, pi, sin, cos
-from ..character import CharacterModel
 from .timeline import Pose
 
 
