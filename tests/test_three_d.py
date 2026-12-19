@@ -98,3 +98,11 @@ def test_3d_quality_renderer_supersamples_and_returns_native_dimensions():
     assert image.size == (160, 120)
     assert image.mode == "RGBA"
     assert len(set(image.getdata())) > 8
+
+
+def test_transparent_3d_render_keeps_background_clear_for_2d_compositing():
+    hero = create_anime_warrior()
+    renderer = SoftwareRenderer3D(240, 160, transparent_background=True)
+    frame = renderer.render_quality(hero, scale=2)
+    assert frame.getpixel((0, 0))[3] == 0
+    assert any(pixel[3] > 0 for pixel in frame.getdata())
