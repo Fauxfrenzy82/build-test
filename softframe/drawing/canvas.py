@@ -1,22 +1,31 @@
 """CPU rasterizer with pressure-aware anti-aliased brush and eraser stamping."""
 from __future__ import annotations
 from functools import lru_cache
-from math import ceil, hypot
+from math import ceil, hypot, cos, sin, radians
 from PIL import Image, ImageDraw, ImageChops, ImageOps
 from .document import DrawingDocument
 from .paths import Path
 from .brush import Brush
 from ..geometry import Vec2, clamp
 
-@lru_cache(maxsize=256)
-def _round_tip_mask(diameter:int,hardness_q:int)->Image.Image:
+@lru_cache(maxsize=512)
+def _brush_tip_mask(diameter:int,hardness_q:int,tip:str,angle_q:int,aspect_q:int)->Image.Image:
     diameter=max(1,diameter); hardness=hardness_q/100
+    aspect=max(.05,aspect_q/100); angle=radians(angle_q)
+    ca,sa=cos(angle),sin(angle)
     mask=Image.new("L",(diameter,diameter),0); px=mask.load()
     radius=max(.5,(diameter-1)/2); inner=radius*hardness
     for y in range(diameter):
         for x in range(diameter):
-            distance=hypot(x-radius,y-radius)
-            if distance<=inner: alpha=255
+            dx=x-radius; dy=y-radius
+            if tip=="calligraphy":
+                u=dx*ca+dy*sa; v=-dx*sa+dy*ca
+                distance=(u*u+(v/aspect)**2)**.5
+            else:
+                distance=hypot(dx,dy)
+            if tip=="airbrush":
+                alpha=0 if distance>=radius else round(255*((1-distance/radius)**2))
+            elif distance<=inner: alpha=255
             elif distance>=radius: alpha=0
             elif hardness>=.999: alpha=255
             else: alpha=round(255*(radius-distance)/max(.001,radius-inner))
@@ -45,7 +54,8 @@ class DrawingCanvas:
         if alpha<=0: return
         if brush.tip=="square": patch=Image.new("L",(diameter,diameter),alpha)
         else:
-            patch=_round_tip_mask(diameter,round(brush.hardness*100))
+            patch=_brush_tip_mask(diameter,round(brush.hardness*100),brush.tip,
+                                  round(brush.angle_degrees)%360,round(brush.aspect_ratio*100))
             if alpha<255: patch=patch.point(lambda v:round(v*alpha/255))
         x0=max(0,left); y0=max(0,top); x1=min(mask.width,left+diameter); y1=min(mask.height,top+diameter)
         if x1<=x0 or y1<=y0: return
