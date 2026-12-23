@@ -10,6 +10,7 @@ from ..animation.timeline import Timeline
 from ..animation.action import ActionStack
 from ..character_render import CharacterRenderer
 from .scheduler import FrameScheduler
+from .qa import inspect_project
 from ..drawing.canvas import DrawingCanvas
 from ..video import export_video
 from .camera import CameraTransform, CameraTrack
@@ -27,6 +28,10 @@ class ShotRenderer:
                  overlays: dict[str, list[Image.Image]] | None = None,
                  action_stacks: dict[str, ActionStack] | None = None):
         project.validate()
+        self.qa_report=inspect_project(project)
+        if not self.qa_report.passed:
+            first=self.qa_report.errors[0]
+            raise ValueError(f"production QA failed [{first.code}] at {first.location}: {first.message}")
         self.project=project
         self.characters=characters or {}
         self.character_timelines=character_timelines or {}
@@ -161,6 +166,7 @@ class ShotRenderer:
             "scene_id":next((s.id for s in self.project.scenes if shot in s.shots),None),
             "shot_id":shot.id,"shot_name":shot.name,"fps":self.project.fps,
             "frame_count":shot.duration_frames,"width":self.project.width,"height":self.project.height,
+            "qa":self.qa_report.to_dict(),
             "completed_frames":progress.completed_frames,"reused_frames":progress.reused_frames,
             "render_workers":workers,"resumable":resume,
             "tracks":["background","authored-cels","characters"]+
