@@ -50,9 +50,11 @@ class CrowdSimulation:
             raise ValueError("cell_size must be positive and finite")
         if not isfinite(separation) or separation < 0 or not isfinite(goal) or goal < 0:
             raise ValueError("steering weights must be finite and non-negative")
-        self.agents = {agent.id: agent for agent in agents}
-        if len(self.agents) != len(list(self.agents.values())):
+        agent_list = list(agents)
+        self.agents = {agent.id: agent for agent in agent_list}
+        if len(self.agents) != len(agent_list):
             raise ValueError("duplicate crowd agent IDs")
+        self.max_radius = max((agent.radius for agent in agent_list), default=0.0)
         self.cell_size = cell_size
         self.separation = separation
         self.goal = goal
@@ -82,8 +84,9 @@ class CrowdSimulation:
         for agent in active:
             cx, cy = int(agent.position.x // self.cell_size), int(agent.position.y // self.cell_size)
             neighbours = []
-            for gx in range(cx - 1, cx + 2):
-                for gy in range(cy - 1, cy + 2):
+            reach = max(1, int((agent.radius + self.max_radius) * 2.5 // self.cell_size) + 1)
+            for gx in range(cx - reach, cx + reach + 1):
+                for gy in range(cy - reach, cy + reach + 1):
                     neighbours.extend(grid.get((gx, gy), ()))
             separation = Vec2()
             for other in sorted(neighbours, key=lambda a: a.id):
