@@ -7,7 +7,10 @@ from pathlib import Path
 from PIL import Image
 from ..animation.exposure import ExposureSheet
 from ..animation.timeline import Timeline
+from ..animation.action import ActionStack
 from ..character_render import CharacterRenderer
+from .scheduler import FrameScheduler
+from .qa import inspect_project
 from ..drawing.canvas import DrawingCanvas
 from ..video import export_video
 from .camera import CameraTransform, CameraTrack
@@ -22,8 +25,13 @@ class ShotRenderer:
                  exposure_sheets: dict[str, ExposureSheet] | None = None,
                  backgrounds: dict[str, Image.Image | list[dict]] | None = None,
                  placements: dict[str, tuple[int,int]] | None = None,
-                 overlays: dict[str, list[Image.Image]] | None = None):
+                 overlays: dict[str, list[Image.Image]] | None = None,
+                 action_stacks: dict[str, ActionStack] | None = None):
         project.validate()
+        self.qa_report=inspect_project(project)
+        if not self.qa_report.passed:
+            first=self.qa_report.errors[0]
+            raise ValueError(f"production QA failed [{first.code}] at {first.location}: {first.message}")
         self.project=project
         self.characters=characters or {}
         self.character_timelines=character_timelines or {}
@@ -32,6 +40,12 @@ class ShotRenderer:
         self.backgrounds=backgrounds or {}
         self.placements=placements or {}
         self.overlays=overlays or {}
+        self.action_stacks=action_stacks or {}
+        for character_id, stack in self.action_stacks.items():
+            if character_id not in project.character_ids:
+                raise ValueError(f"action stack supplied for unregistered character: {character_id}")
+            if not isinstance(stack, ActionStack):
+                raise TypeError("character action stacks must be ActionStack instances")
         for shot_id, frames in self.overlays.items():
             if shot_id not in {shot.id for scene in project.scenes for shot in scene.shots}:
                 raise ValueError(f"overlay supplied for unknown shot: {shot_id}")
@@ -97,9 +111,18 @@ class ShotRenderer:
             result=Image.alpha_composite(result,layer)
         return result
 
-    def render_shot(self, shot: Shot, output: str | Path) -> dict:
+    def render_shot(self, shot: Shot, output: str | Path, *, resume: bool = False,
+                    workers: int = 1, render_key: str | None = None) -> dict:
         frames_dir=Path(output)/"frames"; frames_dir.mkdir(parents=True,exist_ok=True)
-        for stale in frames_dir.glob("frame_[0-9][0-9][0-9][0-9][0-9][0-9].png"): stale.unlink()
+        if resume and not render_key:
+            raise ValueError("resumable rendering requires an explicit render_key")
+        for stale in frames_dir.glob("frame_[0-9][0-9][0-9][0-9][0-9][0-9].png"):
+            try:
+                frame_index=int(stale.stem.split("_")[-1])
+            except ValueError:
+                continue
+            if not resume or frame_index >= shot.duration_frames:
+                stale.unlink()
         default_camera=CameraTransform(self.project.width/2+float(shot.camera.get("x",0.0)),
             self.project.height/2+float(shot.camera.get("y",0.0)),
             float(shot.camera.get("zoom",1.0)),float(shot.camera.get("rotation",0.0)))
@@ -112,7 +135,7 @@ class ShotRenderer:
                     self.project.height/2+float(k.get("y",0.0)),
                     float(k.get("zoom",default_camera.zoom)),float(k.get("rotation",default_camera.rotation))),
                 k.get("interpolation","smooth")) for k in raw_keys])
-        for local_frame in range(shot.duration_frames):
+        def render_frame(local_frame: int) -> Image.Image:
             canvas=self._background(shot)
             canvas=Image.alpha_composite(canvas,self._cel_layer(shot,local_frame))
             for character_id in shot.character_ids:
@@ -120,6 +143,9 @@ class ShotRenderer:
                 if renderer is None: raise ValueError(f"missing character renderer: {character_id}")
                 timeline=self.character_timelines.get(character_id)
                 poses=timeline.sample(min(local_frame,timeline.duration_frames-1)) if timeline else None
+                action_stack=self.action_stacks.get(character_id)
+                if action_stack is not None:
+                    poses=action_stack.evaluate(poses,local_frame)
                 sprite=renderer.render(poses)
                 x,y=self.placements.get(character_id,((self.project.width-sprite.width)//2,
                                                        (self.project.height-sprite.height)//2))
@@ -131,13 +157,21 @@ class ShotRenderer:
                     overlay=overlay.resize((self.project.width,self.project.height),Image.Resampling.LANCZOS)
                 canvas=Image.alpha_composite(canvas,overlay)
             camera=camera_track.sample(local_frame,default_camera)
-            final=camera.apply(canvas,(self.project.width,self.project.height))
-            final.save(frames_dir/f"frame_{local_frame:06d}.png",format="PNG")
+            return camera.apply(canvas,(self.project.width,self.project.height))
+
+        scheduler_key=render_key or f"fresh:{self.project.id}:{shot.id}:{id(self)}"
+        progress=FrameScheduler(workers=workers).render(
+            shot.duration_frames,render_frame,frames_dir,scheduler_key,resume=resume)
         manifest={"engine":"softframe","kind":"production-shot","project_id":self.project.id,
             "scene_id":next((s.id for s in self.project.scenes if shot in s.shots),None),
             "shot_id":shot.id,"shot_name":shot.name,"fps":self.project.fps,
             "frame_count":shot.duration_frames,"width":self.project.width,"height":self.project.height,
-            "tracks":["background","authored-cels","characters"]+(["foreground-overlays"] if shot.id in self.overlays else [])+["camera"],"video_exported":False,
+            "qa":self.qa_report.to_dict(),
+            "completed_frames":progress.completed_frames,"reused_frames":progress.reused_frames,
+            "render_workers":workers,"resumable":resume,
+            "tracks":["background","authored-cels","characters"]+
+                     (["layered-acting"] if any(cid in self.action_stacks for cid in shot.character_ids) else [])+
+                     (["foreground-overlays"] if shot.id in self.overlays else [])+["camera"],"video_exported":False,
             "audio_included":False,"inbetween_generation":"none","frames":"frames/frame_%06d.png"}
         Path(output).mkdir(parents=True,exist_ok=True)
         (Path(output)/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
