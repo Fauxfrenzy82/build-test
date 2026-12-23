@@ -71,7 +71,7 @@ def inspect_project(project: ProductionProject, verify_assets: bool = False) -> 
                 issues.append(QAIssue("warning", "shot-gap", location,
                                       f"Shot begins {shot.start_frame - previous_end} frames after the previous shot ends."))
             previous_end = max(previous_end or 0, shot.start_frame + shot.duration_frames)
-            camera = shot.camera
+            camera = shot.camera if isinstance(shot.camera, dict) else {}
             try:
                 zoom = float(camera.get("zoom", 1.0))
                 values = (float(camera.get("x", 0.0)), float(camera.get("y", 0.0)),
@@ -80,6 +80,11 @@ def inspect_project(project: ProductionProject, verify_assets: bool = False) -> 
                     raise ValueError("camera transform must be finite with positive zoom")
             except (TypeError, ValueError) as exc:
                 issues.append(QAIssue("error", "camera-invalid", location, str(exc)))
+                values = (0.0, 0.0, 1.0, 0.0)
+                zoom = 1.0
+            if not isinstance(shot.camera, dict):
+                issues.append(QAIssue("error", "camera-invalid", location,
+                                      "Camera settings must be an object."))
             keyframes = camera.get("keyframes", [])
             if not isinstance(keyframes, list):
                 issues.append(QAIssue("error", "camera-keyframes-invalid", location,
