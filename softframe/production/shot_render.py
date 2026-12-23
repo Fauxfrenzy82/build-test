@@ -163,7 +163,9 @@ class ShotRenderer:
             "frame_count":shot.duration_frames,"width":self.project.width,"height":self.project.height,
             "completed_frames":progress.completed_frames,"reused_frames":progress.reused_frames,
             "render_workers":workers,"resumable":resume,
-            "tracks":["background","authored-cels","characters","layered-acting"]+(["foreground-overlays"] if shot.id in self.overlays else [])+["camera"],"video_exported":False,
+            "tracks":["background","authored-cels","characters"]+
+                     (["layered-acting"] if any(cid in self.action_stacks for cid in shot.character_ids) else [])+
+                     (["foreground-overlays"] if shot.id in self.overlays else [])+["camera"],"video_exported":False,
             "audio_included":False,"inbetween_generation":"none","frames":"frames/frame_%06d.png"}
         Path(output).mkdir(parents=True,exist_ok=True)
         (Path(output)/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
