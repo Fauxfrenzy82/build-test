@@ -81,6 +81,10 @@ def sample_spine(
         span = lengths[cursor + 1] - lengths[cursor]
         fraction = 0.0 if span <= 1e-12 else (distance - lengths[cursor]) / span
         center = dense[cursor].lerp(dense[cursor + 1], fraction)
+        if index == 0:
+            center = control_points[0]
+        elif index == section_count - 1:
+            center = control_points[-1]
         radius = radius_curve[cursor] * (1.0 - fraction) + radius_curve[cursor + 1] * fraction
         before = dense[max(0, cursor - 1)]
         after = dense[min(len(dense) - 1, cursor + 2)]
