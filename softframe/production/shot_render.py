@@ -111,6 +111,13 @@ class ShotRenderer:
         frames_dir=Path(output)/"frames"; frames_dir.mkdir(parents=True,exist_ok=True)
         if resume and not render_key:
             raise ValueError("resumable rendering requires an explicit render_key")
+        for stale in frames_dir.glob("frame_[0-9][0-9][0-9][0-9][0-9][0-9].png"):
+            try:
+                frame_index=int(stale.stem.split("_")[-1])
+            except ValueError:
+                continue
+            if not resume or frame_index >= shot.duration_frames:
+                stale.unlink()
         default_camera=CameraTransform(self.project.width/2+float(shot.camera.get("x",0.0)),
             self.project.height/2+float(shot.camera.get("y",0.0)),
             float(shot.camera.get("zoom",1.0)),float(shot.camera.get("rotation",0.0)))
