@@ -95,8 +95,6 @@ class ActionStack:
         result = dict(base or {})
         for layer in sorted(self.layers, key=lambda item: (item.priority, item.name, item.id)):
             weight = layer.weight_at(frame)
-            if weight <= 0:
-                continue
             for bone_id, pose in sorted(layer.poses.items()):
                 if layer.mask is not None and bone_id not in layer.mask:
                     continue
